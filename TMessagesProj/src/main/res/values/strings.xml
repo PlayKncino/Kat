@@ -1,7 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">Kat</string>
+    <string name="AppNameBeta">Kat Beta</string>
+    <string name="KatIntroMessage">An unofficial **Telegram** client.\nChat with all your Telegram contacts.</string>
+    <string name="KatMessageDetails">Message details</string>
+    <string name="KatDetailsMessageId">Message ID</string>
+    <string name="KatDetailsSender">Sent by</string>
+    <string name="KatDetailsSenderId">Sender ID</string>
+    <string name="KatDetailsUserId">User ID</string>
+    <string name="KatDetailsSignature">Signature</string>
+    <string name="KatDetailsChatId">Chat ID</string>
+    <string name="KatDetailsDate">Date</string>
+    <string name="KatDetailsEdited">Edited</string>
+    <string name="KatDetailsForwardedFrom">Forwarded from</string>
+    <string name="KatDetailsOriginalId">Original ID</string>
+    <string name="KatDetailsOriginalDate">Original date</string>
+    <string name="KatDetailsReplyTo">Reply to ID</string>
+    <string name="KatDetailsViaBot">Via bot</string>
+    <string name="KatDetailsViews">Views</string>
+    <string name="KatDetailsForwards">Forwards</string>
+    <string name="KatDetailsFile">File</string>
+    <string name="KatDetailsFileType">Type</string>
+    <string name="KatDetailsResolution">Resolution</string>
+    <string name="KatDetailsDuration">Duration</string>
+    <string name="KatDetailsFileSize">Size</string>
+    <string name="KatDetailsFileDc">Stored in</string>
     <string name="LanguageName">English</string>
     <string name="English">English</string>
     <string name="LanguageNameInEnglish">English</string>

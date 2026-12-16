@@ -158,6 +158,13 @@ android {
     defaultConfig {
         minSdk 23
 
+        def katApiId = rootProject.ext.katProp('KAT_API_ID', '0')
+        if (katApiId == '0') {
+            logger.warn('Kat: KAT_API_ID is not set in local.properties, login will not work (see KAT.md)')
+        }
+        buildConfigField 'int', 'KAT_API_ID', katApiId
+        buildConfigField 'String', 'KAT_API_HASH', "\"${rootProject.ext.katProp('KAT_API_HASH', '')}\""
+
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
         multiDexEnabled true
@@ -166,6 +173,11 @@ android {
             cmake {
                 version '3.22.1'
                 arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                // One C++ job per core can exhaust RAM: cap them with KAT_NATIVE_JOBS in local.properties
+                def katJobs = rootProject.ext.katProp('KAT_NATIVE_JOBS', '')
+                if (katJobs) {
+                    arguments "-DCMAKE_JOB_POOLS=compile=${katJobs};link=1", '-DCMAKE_JOB_POOL_COMPILE=compile', '-DCMAKE_JOB_POOL_LINK=link'
+                }
                 targets 'tmessages.49', 'twidget'
             }
         }

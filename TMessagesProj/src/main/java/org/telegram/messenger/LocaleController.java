@@ -4781,6 +4781,15 @@ public class LocaleController {
 
     @Nullable
     private String getStringV2(String key, @StringRes int stringRes, String fallback) {
+        if (stringRes == R.string.Page1Message) {
+            stringRes = R.string.KatIntroMessage;
+            key = null;
+        }
+        return KatBranding.apply(key, stringRes, getStringV2Raw(key, stringRes, fallback));
+    }
+
+    @Nullable
+    private String getStringV2Raw(String key, @StringRes int stringRes, String fallback) {
         final Context context = ApplicationLoader.applicationContext;
         String value;
 

@@ -17,6 +17,14 @@ repositories {
     google()
 }
 
+// Kat: secrets live in local.properties (git-ignored), never in tracked files. See KAT.md.
+def katLocal = new Properties()
+def katLocalFile = rootProject.file('local.properties')
+if (katLocalFile.exists()) {
+    katLocalFile.withInputStream { katLocal.load(it) }
+}
+ext.katProp = { String name, String fallback -> (katLocal.getProperty(name) ?: fallback).trim() }
+
 // Strip JLatexMath fonts we don't ship (transitive AAR assets from
 // io.noties.markwon:ext-latex -> ru.noties:jlatexmath-android, ~764 KB total under
 // assets/org/scilab/forge/jlatexmath/fonts/). Has to live in the APK modules — a
@@ -28,6 +36,7 @@ repositories {
 subprojects {
     plugins.withId('com.android.application') {
         android {
+            defaultConfig.manifestPlaceholders['KAT_MAPS_KEY'] = rootProject.ext.katProp('KAT_MAPS_KEY', '')
             androidResources {
                 ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~:!optional:!licences:!*stmary*:!*eufb*'
             }

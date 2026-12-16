@@ -208,6 +208,7 @@ import org.telegram.ui.community.cells.CommunityLinkView;
 import org.telegram.ui.Cells.DividerCell;
 import org.telegram.ui.Cells.GraySectionCell;
 import org.telegram.ui.Cells.HeaderCell;
+import org.telegram.ui.Cells.KatIdCell;
 import org.telegram.ui.Cells.NotificationsCheckCell;
 import org.telegram.ui.Cells.ProfileChannelCell;
 import org.telegram.ui.Cells.SettingsSearchCell;
@@ -672,6 +673,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int infoHeaderRow;
     private int infoHeaderRowEmpty;
     private int infoEndRowEmpty;
+    private int katIdRow;
     private int phoneRow;
     private int noteRow;
     private int locationRow;
@@ -4550,7 +4552,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             protected boolean canHighlightChildAt(View child, float x, float y) {
-                return !(child instanceof AboutLinkCell);
+                return !(child instanceof AboutLinkCell || child instanceof KatIdCell);
             }
 
             @Override
@@ -4767,7 +4769,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return;
             }
             listView.stopScroll();
-            if (position == affiliateRow) {
+            if (position == katIdRow) {
+                if (AndroidUtilities.addToClipboard(String.valueOf(KatIdCell.getDisplayId(userId, currentChat)))) {
+                    BulletinFactory.of(ProfileActivity.this).createCopyBulletin(getString(R.string.TextCopied)).show();
+                }
+            } else if (position == affiliateRow) {
                 TLRPC.User user = getMessagesController().getUser(userId);
                 if (userInfo != null && userInfo.starref_program != null) {
                     final long selfId = getUserConfig().getClientUserId();
@@ -11560,6 +11566,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         infoHeaderRow = -1;
         infoHeaderRowEmpty = -1;
         infoEndRowEmpty = -1;
+        katIdRow = -1;
         phoneRow = -1;
         noteRow = -1;
         userInfoRow = -1;
@@ -11752,6 +11759,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         channelDividerRow = rowCount++;
                     }
                 }
+                katIdRow = rowCount++;
                 infoStartRow = rowCount;
                 if (!isBot && (hasPhone || !hasInfo)) {
                     phoneRow = rowCount++;
@@ -11902,7 +11910,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 sharedMediaRow = rowCount++;
             }
         } else if (chatId != 0) {
-            if (chatInfo != null && (!TextUtils.isEmpty(chatInfo.about) || chatInfo.location instanceof TLRPC.TL_channelLocation) || ChatObject.isPublic(currentChat)) {
+            if (currentChat != null || chatInfo != null && (!TextUtils.isEmpty(chatInfo.about) || chatInfo.location instanceof TLRPC.TL_channelLocation) || ChatObject.isPublic(currentChat)) {
                 if (emptyRow < 0 && emptyRow2 < 0) {
                     if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
                         emptyRow2 = rowCount++;
@@ -11911,6 +11919,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
 
+                katIdRow = rowCount++;
                 if (actionsView == null) {
                     infoHeaderRow = rowCount++;
                 }
@@ -12918,6 +12927,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 ((TextCell) view).updateColors();
             } else if (view instanceof AboutLinkCell) {
                 ((AboutLinkCell) view).updateColors();
+            } else if (view instanceof KatIdCell) {
+                ((KatIdCell) view).updateColors();
             } else if (view instanceof NotificationsCheckCell) {
                 ((NotificationsCheckCell) view).getCheckBox().invalidate();
             } else if (view instanceof ProfileHoursCell) {
@@ -13982,7 +13993,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 VIEW_TYPE_TEXT_DETAIL_MULTILINE_2 = 30,
                 VIEW_TYPE_EMPTY2 = 31,
                 VIEW_TYPE_TEXT2 = 32,
-                VIEW_TYPE_LINKED_COMMUNITY = 33
+                VIEW_TYPE_LINKED_COMMUNITY = 33,
+                VIEW_TYPE_KAT_ID = 34,
+                VIEW_TYPE_KAT_EMPTY = 35
                         ;
 
         private Context mContext;
@@ -14010,6 +14023,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     };
                     textDetailCell.setContentDescriptionValueFirst(true);
                     view = textDetailCell;
+                    break;
+                case VIEW_TYPE_KAT_ID:
+                    view = new KatIdCell(mContext, resourcesProvider);
                     break;
                 case VIEW_TYPE_LINKED_COMMUNITY:
                     view = new CommunityLinkView(mContext, resourcesProvider);
@@ -14085,9 +14101,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     view = new UserCell(mContext, addMemberRow == -1 ? 9 : 6, 0, true, resourcesProvider);
                     break;
                 }
+                case VIEW_TYPE_KAT_EMPTY:
                 case VIEW_TYPE_EMPTY:
                 case VIEW_TYPE_EMPTY2: {
-                    final int height = viewType == VIEW_TYPE_EMPTY2 ? dp(12) : dp(6);
+                    final int height = viewType == VIEW_TYPE_KAT_EMPTY ? 1 : viewType == VIEW_TYPE_EMPTY2 ? dp(12) : dp(6);
                     view = new View(mContext) {
                         @Override
                         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -14538,6 +14555,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }
                         aboutLinkCell.setMoreButtonDisabled(true);
                     }
+                    break;
+                case VIEW_TYPE_KAT_ID:
+                    ((KatIdCell) holder.itemView).set(
+                        KatIdCell.getDisplayId(userId, currentChat),
+                        KatIdCell.getDc(currentAccount, getMessagesController().getUser(userId), currentChat)
+                    );
                     break;
                 case VIEW_TYPE_LINKED_COMMUNITY:
                     CommunityLinkView linkView = (CommunityLinkView) holder.itemView;
@@ -15198,7 +15221,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             int type = holder.getItemViewType();
             return type != VIEW_TYPE_HEADER && type != VIEW_TYPE_DIVIDER && type != VIEW_TYPE_SHADOW &&
-                    type != VIEW_TYPE_EMPTY && type != VIEW_TYPE_EMPTY2 && type != VIEW_TYPE_HEADER_EMPTY && type != VIEW_TYPE_BOTTOM_PADDING && type != VIEW_TYPE_SHARED_MEDIA &&
+                    type != VIEW_TYPE_EMPTY && type != VIEW_TYPE_KAT_EMPTY && type != VIEW_TYPE_EMPTY2 && type != VIEW_TYPE_HEADER_EMPTY && type != VIEW_TYPE_BOTTOM_PADDING && type != VIEW_TYPE_SHARED_MEDIA &&
                     type != 9 && type != 10 && type != VIEW_TYPE_BOT_APP && type != VIEW_TYPE_TEXT2; // These are legacy ones, left for compatibility
         }
 
@@ -15250,9 +15273,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else if (position >= membersStartRow && position < membersEndRow) {
                 return VIEW_TYPE_USER;
             } else if (position == emptyRow) {
-                return VIEW_TYPE_EMPTY;
+                return katIdRow == position + 1 ? VIEW_TYPE_KAT_EMPTY : VIEW_TYPE_EMPTY;
             } else if (position == emptyRow2) {
-                return VIEW_TYPE_EMPTY2;
+                // the id line right below needs less air than a card
+                return katIdRow == position + 1 ? VIEW_TYPE_EMPTY : VIEW_TYPE_EMPTY2;
             } else if (position == bottomPaddingRow) {
                 return VIEW_TYPE_BOTTOM_PADDING;
             } else if (position == sharedMediaRow) {
@@ -15279,6 +15303,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return VIEW_TYPE_SHADOW_TEXT;
             } else if (position == unofficialSecurityRiskRow) {
                 return VIEW_TYPE_TEXT2;
+            } else if (position == katIdRow) {
+                return VIEW_TYPE_KAT_ID;
             } else if (position == linkedCommunityRow) {
                 return VIEW_TYPE_LINKED_COMMUNITY;
             } else if (position == affiliateRow) {
@@ -16580,6 +16606,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, infoHeaderRow, sparseIntArray);
             put(++pointer, infoHeaderRowEmpty, sparseIntArray);
             put(++pointer, infoEndRowEmpty, sparseIntArray);
+            put(++pointer, katIdRow, sparseIntArray);
             put(++pointer, phoneRow, sparseIntArray);
             put(++pointer, noteRow, sparseIntArray);
             put(++pointer, locationRow, sparseIntArray);

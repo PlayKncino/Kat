@@ -52,11 +52,12 @@ android {
             keyPassword RELEASE_KEY_PASSWORD
         }
 
+        // The tracked release.keystore is Telegram's public dummy: fine for debug, never for Kat releases.
         release {
-            storeFile file("../TMessagesProj/config/release.keystore")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
+            storeFile rootProject.file(rootProject.ext.katProp('KAT_STORE_FILE', 'TMessagesProj/config/kat-release.keystore'))
+            storePassword rootProject.ext.katProp('KAT_STORE_PASSWORD', '')
+            keyAlias rootProject.ext.katProp('KAT_KEY_ALIAS', 'kat')
+            keyPassword rootProject.ext.katProp('KAT_STORE_PASSWORD', '')
         }
     }
 
@@ -126,7 +127,8 @@ android {
         }
         afat {
             ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                // -PkatAbis=arm64-v8a packages a single architecture
+                abiFilters.addAll((project.findProperty('katAbis') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64').toString().split(',').toList())
             }
             sourceSets.debug {
                 manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
@@ -174,7 +176,7 @@ android {
 
 // Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
 telegramApp {
-    apkName = "app.apk"
+    apkName = "Kat.apk"
 }
 
 apply plugin: 'com.google.gms.google-services'

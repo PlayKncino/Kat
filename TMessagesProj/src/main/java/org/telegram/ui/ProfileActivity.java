@@ -468,6 +468,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuItem callItem;
     private ActionBarMenuItem videoCallItem;
     private ActionBarMenuItem editItem;
+    private ActionBarMenuItem katPermissionsItem, katRemovedItem, katAdminsItem, katLogItem;
+    private boolean katHeaderCollapsed;
     private ActionBarMenuItem otherItem;
     private ActionBarMenuItem searchItem;
     private ActionBarMenuSubItem editColorItem;
@@ -615,6 +617,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int channel_stories = 39;
     private final static int edit_color = 40;
     private final static int edit_profile = 41;
+    private final static int kat_permissions = 1101;
+    private final static int kat_removed = 1102;
+    private final static int kat_admins = 1103;
+    private final static int kat_log = 1104;
     private final static int copy_link_profile = 42;
     private final static int set_username = 43;
     private final static int bot_privacy = 44;
@@ -3089,6 +3095,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 } else if (id == report) {
                     ReportBottomSheet.openChat(ProfileActivity.this, getDialogId());
+                } else if (id == kat_log) {
+                    presentFragment(new ChannelAdminLogActivity(currentChat));
+                } else if (id == kat_permissions || id == kat_removed || id == kat_admins) {
+                    final Bundle args = new Bundle();
+                    args.putLong("chat_id", chatId);
+                    // in ChatUsersActivity "kicked" is the permissions screen and "banned" the list of removed users
+                    args.putInt("type", id == kat_permissions ? ChatUsersActivity.TYPE_KICKED : id == kat_removed ? ChatUsersActivity.TYPE_BANNED : ChatUsersActivity.TYPE_ADMIN);
+                    final ChatUsersActivity fragment = new ChatUsersActivity(args);
+                    fragment.setInfo(chatInfo);
+                    presentFragment(fragment);
                 } else if (id == edit_channel) {
                     if (isTopic) {
                         presentFragment(TopicCreateFragment.create(chatId, topicId));
@@ -4489,6 +4505,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             callItem = menu.addItem(call_item, R.drawable.call);
             callItem.setContentDescription(LocaleController.getString(R.string.Call));
         }
+        if (chatId != 0 && topicId == 0) {
+            katPermissionsItem = menu.addItem(kat_permissions, R.drawable.msg_permissions);
+            katPermissionsItem.setContentDescription(getString(R.string.ChannelPermissions));
+            katRemovedItem = menu.addItem(kat_removed, R.drawable.msg_user_remove);
+            katRemovedItem.setContentDescription(getString(R.string.ChannelBlacklist));
+            katAdminsItem = menu.addItem(kat_admins, R.drawable.msg_admins);
+            katAdminsItem.setContentDescription(getString(R.string.ChannelAdministrators));
+            katLogItem = menu.addItem(kat_log, R.drawable.msg_log);
+            katLogItem.setContentDescription(getString(R.string.EventLog));
+        }
         if (myProfile) {
             editItem = menu.addItem(edit_profile, R.drawable.group_edit_profile);
             editItem.setContentDescription(LocaleController.getString(R.string.Edit));
@@ -4771,7 +4797,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             listView.stopScroll();
             if (position == katIdRow) {
                 if (AndroidUtilities.addToClipboard(String.valueOf(KatIdCell.getDisplayId(userId, currentChat)))) {
-                    BulletinFactory.of(ProfileActivity.this).createCopyBulletin(getString(R.string.TextCopied)).show();
+                    BulletinFactory.of(ProfileActivity.this).createKatCopyBulletin().show();
                 }
             } else if (position == affiliateRow) {
                 TLRPC.User user = getMessagesController().getUser(userId);
@@ -6734,7 +6760,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (getActionsExtraHeight() == 0) {
             return dp(168f);
         }
-        return dp(152f);
+        return dp(152f) + getKatHeaderShift();
+    }
+
+    private boolean hasKatShortcuts() {
+        return chatId != 0 && topicId == 0 && ChatObject.hasAdminRights(currentChat) && !ChatObject.isMonoForum(currentChat) && !ChatObject.isCommunity(currentChat);
+    }
+
+    /** With all the shortcuts the pill of the header reaches the middle of the screen: the photo goes below it. */
+    private int getKatHeaderShift() {
+        return hasKatShortcuts() && ChatObject.isChannel(currentChat) ? dp(22) : 0;
     }
 
     private int getActionsExtraHeight() {
@@ -8619,6 +8654,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         setHeaderItemShown(videoCallItem, profile && !photo && videoCallItemVisible, animated);
         // the edit stays: nothing else over the photo opens it (a bot, a channel, a group)
         setHeaderItemShown(editItem, profile && editItemVisible, animated);
+        // Kat: shortcuts to the screens behind the edit button
+        final boolean manage = profile && !photo && !katHeaderCollapsed && hasKatShortcuts();
+        final boolean channel = ChatObject.isChannel(currentChat);
+        setHeaderItemShown(katPermissionsItem, manage && !ChatObject.isChannelOrGiga(currentChat) && (channel || ChatObject.canChangeChatInfo(currentChat)), animated);
+        setHeaderItemShown(katRemovedItem, manage && channel, animated);
+        setHeaderItemShown(katAdminsItem, manage, animated);
+        setHeaderItemShown(katLogItem, manage && channel, animated);
         // the media's ⋮ takes the place of the profile's ⋮ (both the last in the pill): the same button, nothing to animate
         final boolean optionsSwap = sharedMediaLayout != null && sharedMediaLayout.hasSimpleOptions() && !sharedMediaLayout.isReordering();
         setHeaderItemShown(otherItem, profile, animated && !optionsSwap);
@@ -9337,9 +9379,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             updateWriteButtonLayout(animated);
 
+            // scrolled up, the title takes the place of the shortcuts
+            final boolean collapsed = diff < 0.3f && !openAnimationInProgress;
+            if (katHeaderCollapsed != collapsed) {
+                katHeaderCollapsed = collapsed;
+                updateHeaderItems(true);
+            }
+
             float endNameY =
                 (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0)
                 + ActionBar.getCurrentActionBarHeight() / 2f * (1f + diff)
+                + getKatHeaderShift() * diff
                 - dp(21)
                 + actionBar.getTranslationY();
 
@@ -9348,6 +9398,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 float startY =
                     (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0)
                         + ActionBar.getCurrentActionBarHeight()
+                        + getKatHeaderShift()
                         - dp(21)
                         + actionBar.getTranslationY();
                 avatarY = lerp(endY, startY, diff);
@@ -9736,6 +9787,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         float endNameY =
             (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0)
                 + ActionBar.getCurrentActionBarHeight()
+                + getKatHeaderShift()
                 - dp(21)
                 + actionBar.getTranslationY();
 
@@ -9810,6 +9862,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         float endNameY = (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0)
                 + ActionBar.getCurrentActionBarHeight() / 2f * (1f + diff)
+                + getKatHeaderShift() * diff
                 - 21 * AndroidUtilities.density
                 + actionBar.getTranslationY();
 

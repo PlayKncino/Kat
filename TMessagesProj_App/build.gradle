@@ -143,12 +143,13 @@ android {
         }
     }
 
-    defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
+    // Telegram's code followed by two digits of Kat's version, so that it always goes up
+    defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE) * 100 + Integer.parseInt(KAT_VERSION)
 
     defaultConfig {
         minSdk 23
         targetSdk 36
-        versionName APP_VERSION_NAME
+        versionName "${APP_VERSION_NAME}.${KAT_VERSION}"
         ndkVersion "27.2.12479018"
 
         multiDexEnabled true

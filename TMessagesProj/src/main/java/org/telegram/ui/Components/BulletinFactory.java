@@ -1080,6 +1080,15 @@ public final class BulletinFactory {
         return create(layout, Bulletin.DURATION_SHORT);
     }
 
+    /** Always shown: Telegram leaves the notice to Android 13+, but many phones show none. */
+    @CheckResult
+    public Bulletin createKatCopyBulletin() {
+        final Bulletin.LottieLayout layout = new Bulletin.LottieLayout(getContext(), resourcesProvider);
+        layout.setAnimation(R.raw.copy, 36, 36, "NULL ROTATION", "Back", "Front");
+        layout.textView.setText(LocaleController.getString(R.string.TextCopied));
+        return create(layout, Bulletin.DURATION_SHORT);
+    }
+
     @CheckResult
     public Bulletin createCopyLinkBulletin(boolean isPrivate) {
         if (!AndroidUtilities.shouldShowClipboardToast()) {

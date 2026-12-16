@@ -163,6 +163,7 @@ android {
             logger.warn('Kat: KAT_API_ID is not set in local.properties, login will not work (see KAT.md)')
         }
         buildConfigField 'int', 'KAT_API_ID', katApiId
+        buildConfigField 'int', 'TELEGRAM_VERSION_CODE', APP_VERSION_CODE
         buildConfigField 'String', 'KAT_API_HASH', "\"${rootProject.ext.katProp('KAT_API_HASH', '')}\""
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']

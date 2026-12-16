@@ -26,6 +26,12 @@ Necesita Android Studio, SDK 36, NDK 27.2.12479018 y CMake 3.22.1.
     gradlew :TMessagesProj_App:assembleAfatRelease -PkatAbis=arm64-v8a -Pandroid.injected.build.abi=arm64-v8a -Pandroid.injected.testOnly=false    (solo móviles actuales, más rápido)
     gradlew :TMessagesProj_App:bundleBundleAfatRelease  (AAB para Google Play)
 
+## Versión
+
+La de Telegram más un número de Kat: `13.4.6.0`. Está en `gradle.properties`: `KAT_VERSION` (de 0 a 99) sube uno con
+cada actualización publicada y vuelve a 0 al cambiar `APP_VERSION_NAME` y `APP_VERSION_CODE`. El código interno que exige
+Google Play (`7421` + `00` + un dígito) sale solo y siempre va en aumento.
+
 ## Notificaciones push
 
 - Proyecto de Firebase: `kat-messenger-b6dc` ("Kat Messenger"), con las apps `app.kat.messenger` y `app.kat.messenger.beta`
@@ -38,6 +44,15 @@ Necesita Android Studio, SDK 36, NDK 27.2.12479018 y CMake 3.22.1.
 
 - ID y DC en el perfil: `ui/Cells/KatIdCell.java`, fila `katIdRow` en `ProfileActivity`
 - "Detalles de mensaje" en el menú de un mensaje: `ui/Components/KatMessageDetailsSheet.java`, `OPTION_KAT_DETAILS` en `ChatActivity`
+- Título "Kat Messenger" sobre los chats: es una imagen, `drawable/telegram_logo_2.xml`, generada por `Tools/KatBrand.java`
+- "Acciones recientes" en los ⋮ del chat (administradores de supergrupos y canales): `kat_recent_actions` en `ChatActivity`
+- Permisos, expulsados, administradores y acciones recientes junto al lápiz de la ficha: `kat_permissions`… en `ProfileActivity`; se esconden al deslizar para dejar ver el título
+- Mensajes guardados y @HeyKatAI siempre arriba: `messenger/KatDefaultChats.java`, llamado desde `MessagesController.sortDialogs`. Es un fijado simulado y local: no se puede desfijar, y nada se envía al servidor
+- Ajustes de Kat: `ui/KatSettingsActivity.java`; los valores se guardan con `messenger/KatConfig.java`
+- Miniapp de @HeyKatAI junto a los ⋮ de la lista de chats: `katBotItem` en `DialogsActivity`
+- Botón del bot junto al de adjuntar, escribe `@HeyKatAI ` al inicio del mensaje: `katBotButton` en `ChatActivityEnterView`; se quita en Ajustes de Kat
+- Aviso al copiar un id o un dato de mensaje: `createKatCopyBulletin` en `BulletinFactory` (el de Telegram no sale en Android 12L o posterior)
+- Pantalla de carga con el código morse animado (Android 12 o posterior): `drawable/tg_splash_320.xml`, generado por `Tools/KatBrand.java`
 
 ## Reglas de Telegram para clientes propios
 

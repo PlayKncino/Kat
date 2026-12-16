@@ -20846,6 +20846,8 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
 
+        KatDefaultChats.apply(currentAccount, this, dialogsByFolder);
+
         hasArchivedChats = dialogsByFolder.get(1, null) != null;
 
         for (int b = 0; b < selectedDialogFilter.length; b++) {

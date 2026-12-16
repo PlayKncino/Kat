@@ -3,6 +3,17 @@
     <string name="AppName">Kat</string>
     <string name="AppNameBeta">Kat Beta</string>
     <string name="KatIntroMessage">An unofficial **Telegram** client.\nChat with all your Telegram contacts.</string>
+    <string name="KatFullName">Kat Messenger</string>
+    <string name="KatSettings">Kat Settings</string>
+    <string name="KatSettingsInfo">Options that only Kat has</string>
+    <string name="KatSettingsChatList">Chat list</string>
+    <string name="KatSavedMessagesOnTop">Saved Messages always on top</string>
+    <string name="KatBotOnTop">Kat bot always on top</string>
+    <string name="KatSettingsChatListInfo">When turned off, the chat behaves like any other: it is sorted by date and you can pin it. If you have never used it, it is not shown.</string>
+    <string name="KatBotInfo">AI, games, daily rewards and weather</string>
+    <string name="KatSettingsMessageField">Message field</string>
+    <string name="KatBotButton">Kat bot button</string>
+    <string name="KatBotButtonInfo">It is next to the attach button and writes @HeyKatAI at the start of the message, to ask the bot without leaving the chat.</string>
     <string name="KatMessageDetails">Message details</string>
     <string name="KatDetailsMessageId">Message ID</string>
     <string name="KatDetailsSender">Sent by</string>

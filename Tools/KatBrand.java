@@ -35,6 +35,7 @@ public class KatBrand {
     // ---------- geometry ----------
 
     static Area blue = new Area(), white = new Area();  // head and dashes; eyes
+    static List<Shape> dashes = new ArrayList<>();  // the morse code under the head
     static Area solid;   // silhouette with the eyes cut out, for single-colour use
     static Area head;    // the same without the dashes, for tiny sizes
 
@@ -54,6 +55,7 @@ public class KatBrand {
                 double r = Double.parseDouble(attr(a, "rx")) * 2;
                 shape = new Area(new RoundRectangle2D.Double(Double.parseDouble(attr(a, "x")), Double.parseDouble(attr(a, "y")),
                         Double.parseDouble(attr(a, "width")), Double.parseDouble(attr(a, "height")), r, r));
+                dashes.add(shape);
             }
             (whites.contains(attr(a, "class")) ? white : blue).add(shape);
         }
@@ -145,6 +147,34 @@ public class KatBrand {
                 + "dp\"\n    android:viewportWidth=\"" + size + "\"\n    android:viewportHeight=\"" + size + "\">\n"
                 + "    <path\n        android:fillColor=\"" + BLUE + "\"\n        android:pathData=\"" + pathData(layer(blue, size / 2.0, size / 2.0, width)) + "\" />\n"
                 + "    <path\n        android:fillColor=\"#FFFFFF\"\n        android:fillType=\"evenOdd\"\n        android:pathData=\"" + pathData(layer(white, size / 2.0, size / 2.0, width)) + "\" />\n</vector>\n";
+    }
+
+    /** Splash screen: the artwork with the dots and dashes of the morse code lighting up in turn, over and over. */
+    static String splash(int size, double width) {
+        List<Shape> marks = new ArrayList<>(dashes);
+        marks.sort(Comparator.comparingDouble(s -> s.getBounds2D().getX()));
+        StringBuilder paths = new StringBuilder(), targets = new StringBuilder();
+        Area face = new Area(blue);
+        for (Shape s : marks) face.subtract(new Area(s));
+        paths.append(splashPath("cat", BLUE, "nonZero", pathData(layer(face, size / 2.0, size / 2.0, width)), ""));
+        paths.append(splashPath("eyes", "#FFFFFF", "evenOdd", pathData(layer(white, size / 2.0, size / 2.0, width)), ""));
+        for (int i = 0; i < marks.size(); i++) {
+            paths.append(splashPath("mark" + i, BLUE, "nonZero", pathData(layer(marks.get(i), size / 2.0, size / 2.0, width)), "                android:fillAlpha=\"0.25\"\n"));
+            targets.append("    <target android:name=\"mark").append(i).append("\">\n        <aapt:attr name=\"android:animation\">\n")
+                    .append("            <objectAnimator\n                android:duration=\"900\"\n                android:interpolator=\"@android:anim/linear_interpolator\"\n                android:repeatCount=\"infinite\"\n")
+                    .append("                android:startOffset=\"").append(i * 80).append("\">\n                <propertyValuesHolder android:propertyName=\"fillAlpha\" android:valueType=\"floatType\">\n");
+            for (String k : new String[]{"0\" android:value=\"0.25", "0.2\" android:value=\"1", "0.45\" android:value=\"1", "0.8\" android:value=\"0.25", "1\" android:value=\"0.25"}) {
+                targets.append("                    <keyframe android:fraction=\"").append(k).append("\" />\n");
+            }
+            targets.append("                </propertyValuesHolder>\n            </objectAnimator>\n        </aapt:attr>\n    </target>\n");
+        }
+        return "<animated-vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    xmlns:aapt=\"http://schemas.android.com/aapt\">\n    <aapt:attr name=\"android:drawable\">\n"
+                + "        <vector\n            android:width=\"" + size + "dp\"\n            android:height=\"" + size + "dp\"\n            android:viewportWidth=\"" + size + "\"\n            android:viewportHeight=\"" + size + "\">\n"
+                + paths + "        </vector>\n    </aapt:attr>\n" + targets + "</animated-vector>\n";
+    }
+
+    static String splashPath(String name, String color, String fill, String path, String extra) {
+        return "            <path\n                android:name=\"" + name + "\"\n" + extra + "                android:fillColor=\"" + color + "\"\n                android:fillType=\"" + fill + "\"\n                android:pathData=\"" + path + "\" />\n";
     }
 
     static String pathData(Shape s) {
@@ -241,9 +271,9 @@ public class KatBrand {
                 + "        android:pathData=\"" + path + "\" />\n</vector>\n";
     }
 
-    static Shape word(double capHeight, double baseline) throws Exception {
+    static Shape word(String name, double capHeight, double baseline) throws Exception {
         Font font = Font.createFont(Font.TRUETYPE_FONT, new File("TMessagesProj/src/main/assets/fonts/rextrabold.ttf")).deriveFont(100f);
-        GlyphVector gv = font.createGlyphVector(new java.awt.font.FontRenderContext(null, true, true), "Kat");
+        GlyphVector gv = font.createGlyphVector(new java.awt.font.FontRenderContext(null, true, true), name);
         Shape s = gv.getOutline();
         double k = capHeight / gv.getGlyphOutline(0).getBounds2D().getHeight();
         AffineTransform t = new AffineTransform(k, 0, 0, k, -s.getBounds2D().getX() * k, baseline);
@@ -347,14 +377,15 @@ public class KatBrand {
         for (String n : new String[]{"notification", "menu_invit_telegram"}) replace(RES, n, s -> white(s, head, 0.92));
         replace(RES, "intro_tg_plane", s -> g -> { });  // the intro draws kat_logo in place of disc and plane
         text(RES.resolve("drawable/kat_logo.xml"), artworkVector(150, 116));
-        text(RES.resolve("drawable/tg_splash_320.xml"), artworkVector(320, 170));
+        text(RES.resolve("drawable/tg_splash_320.xml"), splash(320, 170));
+        text(RES.resolve("drawable/kat_bot.xml"), vector("24dp", "24dp", 24, 24, "#FFFFFF", pathData(place(head, 12, 12, 21))));
 
         // Wordmarks: the intro one is drawn centred in a fixed frame, the chat list one is left aligned
-        Shape w = word(38, 47);
+        Shape w = word("Kat", 38, 47);
         double ww = w.getBounds2D().getWidth();
         text(RES.resolve("drawable/telegram_logo.xml"), vector("83dp", "19dp", 249, 57, "#FFFFFFFF",
                 pathData(AffineTransform.getTranslateInstance((249 - ww) / 2, 0).createTransformedShape(w))));
-        w = word(42, 49.5);
+        w = word("Kat Messenger", 40, 47);
         ww = Math.ceil(w.getBounds2D().getWidth()) + 2;
         text(RES.resolve("drawable/telegram_logo_2.xml"), vector(num(ww / 2.989) + "dp", "20.41dp", ww, 61, "#FFFFFFFF", pathData(w)));
 

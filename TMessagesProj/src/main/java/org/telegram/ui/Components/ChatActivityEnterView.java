@@ -132,6 +132,8 @@ import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.KatConfig;
+import org.telegram.messenger.KatDefaultChats;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
@@ -729,6 +731,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     private LinearLayout attachLayout;
     private ViewPropertyAnimator attachButtonAnimator;
     private ImageView attachButton;
+    @Nullable
+    private ImageView katBotButton;
     private AiButtonDrawable aiButtonIcon;
     private ImageView aiButton;
     private ImageView richButton;
@@ -4243,6 +4247,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 delegate.didPressAttachButton();
             });
             attachButton.setContentDescription(getString(R.string.AccDescrAttachButton));
+            createKatBotButton();
             updateFieldRight(1);
         }
 
@@ -5135,6 +5140,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 super.setTranslationX(
                     dp(-DEFAULT_HEIGHT) +
                     innerTranslationX + attachLayoutPaddingTranslationX + attachLayoutTranslationX +
+                    dp(isKatBotButtonShown() ? -DEFAULT_HEIGHT : 0) +
                     dp(giftButton != null && giftButton.getVisibility() == View.VISIBLE ? -DEFAULT_HEIGHT : 0) * (giftButton == null ? 0 : giftButton.getAlpha()) +
                     dp(botButton != null && botButton.getVisibility() == VISIBLE ? -DEFAULT_HEIGHT : 0) * (botButton == null ? 0 : botButton.getAlpha())
                 );
@@ -5160,6 +5166,82 @@ public class ChatActivityEnterView extends FrameLayout implements
             scheduledButton.setTranslationX((float) a.getAnimatedValue());
         });
         return va;
+    }
+
+    /** Kat: puts the username of its bot at the start of the text, to ask it without leaving the chat. */
+    private void createKatBotButton() {
+        if (parentFragment == null || parentFragment.getChatMode() != ChatActivity.MODE_DEFAULT && parentFragment.getChatMode() != ChatActivity.MODE_SCHEDULED
+            || dialog_id == KatDefaultChats.BOT_ID || parentFragment.getDialogId() == KatDefaultChats.BOT_ID) {
+            return;
+        }
+        katBotButton = new ImageView(getContext()) {
+            private final ViewTreeObserver.OnPreDrawListener followAttach = () -> {
+                // it always looks like the attach button, whatever animates that one
+                final boolean hidden = editingMessageObject != null || SystemClock.uptimeMillis() < clipHoldUntil;
+                setAlpha(hidden ? 0f : attachButton.getAlpha() * (1f - dictationButtonsHidden));
+                setScaleX(attachButton.getScaleX());
+                setScaleY(attachButton.getScaleY());
+                setTranslationX(attachButton.getTranslationX());
+                return true;
+            };
+
+            @Override
+            protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                getViewTreeObserver().addOnPreDrawListener(followAttach);
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                getViewTreeObserver().removeOnPreDrawListener(followAttach);
+                super.onDetachedFromWindow();
+            }
+
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                if (getAlpha() < 0.5f) return false;
+                return super.dispatchTouchEvent(event);
+            }
+        };
+        katBotButton.setScaleType(ImageView.ScaleType.CENTER);
+        katBotButton.setImageResource(R.drawable.kat_bot);
+        ThemeBind.colorFilter(katBotButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        ThemeBind.selectorBackground(katBotButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        katBotButton.setContentDescription("@" + KatDefaultChats.BOT_USERNAME);
+        katBotButton.setVisibility(GONE);
+        messageEditTextContainer.addView(katBotButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, DEFAULT_HEIGHT, 0));
+        katBotButton.setOnClickListener(v -> {
+            if (messageEditText == null || !sendPlainEnabled || adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress()) {
+                return;
+            }
+            final Editable text = messageEditText.getText();
+            final String mention = "@" + KatDefaultChats.BOT_USERNAME + " ";
+            if (!text.toString().startsWith(mention)) {
+                text.insert(0, mention);
+            }
+            messageEditText.setSelection(messageEditText.length());
+            openKeyboard();
+        });
+        updateKatBotButton();
+    }
+
+    private boolean isKatBotButtonShown() {
+        return katBotButton != null && katBotButton.getVisibility() == VISIBLE;
+    }
+
+    private void updateKatBotButton() {
+        if (katBotButton == null || KatConfig.isBotButtonInChats() == isKatBotButtonShown()) {
+            return;
+        }
+        final boolean shown = KatConfig.isBotButtonInChats();
+        katBotButton.setVisibility(shown ? VISIBLE : GONE);
+        final FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) attachLayout.getLayoutParams();
+        layoutParams.rightMargin = dp(shown ? DEFAULT_HEIGHT * 2 : DEFAULT_HEIGHT);
+        attachLayout.setLayoutParams(layoutParams);
+        if (scheduledButton != null) {
+            scheduledButton.setTranslationX(scheduledButton.getTranslationX());
+        }
+        updateFieldRight(lastAttachVisible);
     }
 
     private void createGiftButton() {
@@ -11045,6 +11127,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void onResume() {
         isPaused = false;
+        updateKatBotButton();
         // [VOICE-FIELD-KEEP] a paused voice restored in this chat brings its field text back (the draft may land a bit later)
         if (org.telegram.ui.VoiceLive.VoiceLive.isFieldMode()) {
             for (long d : new long[]{150, 500, 1200}) {
@@ -13299,6 +13382,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             if (suggestButtonVisible) {
                 layoutParams.rightMargin += dp(48);
+            }
+            if (isKatBotButtonShown() && editingMessageObject == null) {
+                layoutParams.rightMargin += dp(DEFAULT_HEIGHT);
             }
         } else {
             if (scheduledButton != null && scheduledButton.getTag() != null) {
@@ -20613,7 +20699,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean isCaptionNearAttach() {
-        return messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(DEFAULT_HEIGHT))) || LocaleController.isRTL;
+        return messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(isKatBotButtonShown() ? DEFAULT_HEIGHT * 2 : DEFAULT_HEIGHT))) || LocaleController.isRTL;
     }
 
     public boolean isInTopViewVisibilityAnimating() {

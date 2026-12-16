@@ -1,3 +1,16 @@
+# Kat Messenger
+
+An **unofficial** [Telegram](https://telegram.org) client for Android, based on the source code of
+[Telegram for Android](https://github.com/DrKLO/Telegram). It uses the Telegram API, but it is not made, endorsed or
+supported by Telegram.
+
+- What Kat adds, how to build it and how to update it: [KAT.md](KAT.md) (in Spanish)
+- License: GNU GPL v. 2 or later, like the original; see [LICENSE](LICENSE)
+
+The original README of Telegram for Android follows.
+
+---
+
 ## Telegram messenger for Android
 
 [Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.

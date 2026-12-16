@@ -1,13 +1,159 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="320dp"
-    android:height="320dp"
-    android:viewportWidth="320"
-    android:viewportHeight="320">
-    <path
-        android:fillColor="#55AAFF"
-        android:pathData="M227.05,105.47C224.98,105.47 220.28,108.32 199.14,126.56C195.64,129.58 192.67,132.17 190.45,134.12C184.67,131.32 174.7,127.37 161.71,126.56C160.09,126.46 158.5,126.41 156.96,126.41C145.74,126.41 136.81,128.89 131.43,130.79C127.33,127.14 121.45,122.38 113.83,117.65C104.8,112.05 98.73,108.28 94.52,108.28C93.51,108.28 92.6,108.5 91.78,108.97C86.37,112.07 87.94,124.43 89.79,138.82C91.29,150.58 93.78,160.09 95.76,166.52C93.74,171.19 91.71,176.66 90.01,182.91L90.01,182.9C88.25,189.26 87.19,195.12 86.55,200.23L233.45,200.23C233.13,196.12 232.47,191.3 231.2,186.02C229.99,180.97 228.48,176.58 226.97,172.88C229.03,165.62 231.62,154.45 232.54,140.59C233.36,128.37 234.7,108.11 227.86,105.62C227.62,105.54 227.36,105.47 227.05,105.47ZM77.95,208.63C76.32,208.63 75,209.95 75,211.58L75,211.58C75,213.21 76.32,214.53 77.95,214.53L96.91,214.53C98.54,214.53 99.86,213.21 99.86,211.58L99.86,211.58C99.86,209.95 98.54,208.63 96.91,208.63ZM111.2,208.63C109.57,208.63 108.25,209.95 108.25,211.58L108.25,211.58C108.25,213.21 109.57,214.53 111.2,214.53L111.21,214.53C112.83,214.53 114.15,213.21 114.15,211.58L114.15,211.58C114.15,209.95 112.83,208.63 111.21,208.63ZM125.49,208.63C123.87,208.63 122.55,209.95 122.55,211.58L122.55,211.58C122.55,213.21 123.87,214.53 125.49,214.53L144.46,214.53C146.09,214.53 147.41,213.21 147.41,211.58L147.41,211.58C147.41,209.95 146.09,208.63 144.46,208.63ZM167.15,208.63C165.52,208.63 164.2,209.95 164.2,211.58L164.2,211.58C164.2,213.21 165.52,214.53 167.15,214.53L167.15,214.53C168.78,214.53 170.1,213.21 170.1,211.58L170.1,211.58C170.1,209.95 168.78,208.63 167.15,208.63ZM181.43,208.63C179.81,208.63 178.49,209.95 178.49,211.58L178.49,211.58C178.49,213.21 179.81,214.53 181.43,214.53L200.4,214.53C202.03,214.53 203.35,213.21 203.35,211.58L203.35,211.58C203.35,209.95 202.03,208.63 200.4,208.63ZM223.09,208.63C221.46,208.63 220.14,209.95 220.14,211.58L220.14,211.58C220.14,213.21 221.46,214.53 223.09,214.53L242.05,214.53C243.68,214.53 245,213.21 245,211.58L245,211.58C245,209.95 243.68,208.63 242.05,208.63Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M136.63,158.33C138.27,158.33 139.6,162.83 139.6,168.39C139.6,173.94 138.27,178.44 136.63,178.44C134.99,178.44 133.66,173.94 133.66,168.39C133.66,162.83 134.99,158.33 136.63,158.33ZM182.1,158.33C183.74,158.33 185.07,162.83 185.07,168.39C185.07,173.94 183.74,178.44 182.1,178.44C180.46,178.44 179.12,173.94 179.12,168.39C179.12,162.83 180.46,158.33 182.1,158.33ZM130.45,152.3C117.18,152.3 105.87,170.46 109.6,178.3C111.51,182.3 117.72,184.47 124.65,184.47C131.69,184.47 139.48,182.22 144.23,177.35C145.32,176.23 148.38,173.01 148.51,168.51C148.71,160.54 139.59,152.78 131.26,152.32L131.26,152.33C130.99,152.31 130.72,152.3 130.45,152.3ZM188.77,152.31C188.5,152.31 188.23,152.32 187.96,152.33L187.96,152.33C179.63,152.78 170.52,160.55 170.72,168.51C170.84,173.01 173.9,176.24 174.99,177.36C179.74,182.23 187.53,184.48 194.57,184.48C201.5,184.48 207.71,182.3 209.62,178.31C213.36,170.47 202.04,152.31 188.77,152.31Z" />
-</vector>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="320dp"
+            android:height="320dp"
+            android:viewportWidth="320"
+            android:viewportHeight="320">
+            <path
+                android:name="cat"
+                android:fillColor="#55AAFF"
+                android:fillType="nonZero"
+                android:pathData="M227.05,105.47C224.98,105.47 220.28,108.32 199.14,126.56C195.64,129.58 192.67,132.17 190.45,134.12C184.67,131.32 174.7,127.37 161.71,126.56C160.09,126.46 158.5,126.41 156.96,126.41C145.74,126.41 136.81,128.89 131.43,130.79C127.33,127.14 121.45,122.38 113.83,117.65C104.8,112.05 98.73,108.28 94.52,108.28C93.51,108.28 92.6,108.5 91.78,108.97C86.37,112.07 87.94,124.43 89.79,138.82C91.29,150.58 93.78,160.09 95.76,166.52C93.74,171.19 91.71,176.66 90.01,182.91L90.01,182.9C88.25,189.26 87.19,195.12 86.55,200.23L233.45,200.23C233.13,196.12 232.47,191.3 231.2,186.02C229.99,180.97 228.48,176.58 226.97,172.88C229.03,165.62 231.62,154.45 232.54,140.59C233.36,128.37 234.7,108.11 227.86,105.62C227.62,105.54 227.36,105.47 227.05,105.47Z" />
+            <path
+                android:name="eyes"
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M136.63,158.33C138.27,158.33 139.6,162.83 139.6,168.39C139.6,173.94 138.27,178.44 136.63,178.44C134.99,178.44 133.66,173.94 133.66,168.39C133.66,162.83 134.99,158.33 136.63,158.33ZM182.1,158.33C183.74,158.33 185.07,162.83 185.07,168.39C185.07,173.94 183.74,178.44 182.1,178.44C180.46,178.44 179.12,173.94 179.12,168.39C179.12,162.83 180.46,158.33 182.1,158.33ZM130.45,152.3C117.18,152.3 105.87,170.46 109.6,178.3C111.51,182.3 117.72,184.47 124.65,184.47C131.69,184.47 139.48,182.22 144.23,177.35C145.32,176.23 148.38,173.01 148.51,168.51C148.71,160.54 139.59,152.78 131.26,152.32L131.26,152.33C130.99,152.31 130.72,152.3 130.45,152.3ZM188.77,152.31C188.5,152.31 188.23,152.32 187.96,152.33L187.96,152.33C179.63,152.78 170.52,160.55 170.72,168.51C170.84,173.01 173.9,176.24 174.99,177.36C179.74,182.23 187.53,184.48 194.57,184.48C201.5,184.48 207.71,182.3 209.62,178.31C213.36,170.47 202.04,152.31 188.77,152.31Z" />
+            <path
+                android:name="mark0"
+                android:fillAlpha="0.25"
+                android:fillColor="#55AAFF"
+                android:fillType="nonZero"
+                android:pathData="M77.95,208.63C76.32,208.63 75,209.95 75,211.58L75,211.58C75,213.21 76.32,214.53 77.95,214.53L96.91,214.53C98.54,214.53 99.86,213.21 99.86,211.58L99.86,211.58C99.86,209.95 98.54,208.63 96.91,208.63Z" />
+            <path
+                android:name="mark1"
+                android:fillAlpha="0.25"
+                android:fillColor="#55AAFF"
+                android:fillType="nonZero"
+                android:pathData="M111.2,208.63C109.57,208.63 108.25,209.95 108.25,211.58L108.25,211.58C108.25,213.21 109.57,214.53 111.2,214.53L111.21,214.53C112.83,214.53 114.15,213.21 114.15,211.58L114.15,211.58C114.15,209.95 112.83,208.63 111.21,208.63Z" />
+            <path
+                android:name="mark2"
+                android:fillAlpha="0.25"
+                android:fillColor="#55AAFF"
+                android:fillType="nonZero"
+                android:pathData="M125.49,208.63C123.87,208.63 122.55,209.95 122.55,211.58L122.55,211.58C122.55,213.21 123.87,214.53 125.49,214.53L144.46,214.53C146.09,214.53 147.41,213.21 147.41,211.58L147.41,211.58C147.41,209.95 146.09,208.63 144.46,208.63Z" />
+            <path
+                android:name="mark3"
+                android:fillAlpha="0.25"
+                android:fillColor="#55AAFF"
+                android:fillType="nonZero"
+                android:pathData="M167.15,208.63C165.52,208.63 164.2,209.95 164.2,211.58L164.2,211.58C164.2,213.21 165.52,214.53 167.15,214.53L167.15,214.53C168.78,214.53 170.1,213.21 170.1,211.58L170.1,211.58C170.1,209.95 168.78,208.63 167.15,208.63Z" />
+            <path
+                android:name="mark4"
+                android:fillAlpha="0.25"
+                android:fillColor="#55AAFF"
+                android:fillType="nonZero"
+                android:pathData="M181.43,208.63C179.81,208.63 178.49,209.95 178.49,211.58L178.49,211.58C178.49,213.21 179.81,214.53 181.43,214.53L200.4,214.53C202.03,214.53 203.35,213.21 203.35,211.58L203.35,211.58C203.35,209.95 202.03,208.63 200.4,208.63Z" />
+            <path
+                android:name="mark5"
+                android:fillAlpha="0.25"
+                android:fillColor="#55AAFF"
+                android:fillType="nonZero"
+                android:pathData="M223.09,208.63C221.46,208.63 220.14,209.95 220.14,211.58L220.14,211.58C220.14,213.21 221.46,214.53 223.09,214.53L242.05,214.53C243.68,214.53 245,213.21 245,211.58L245,211.58C245,209.95 243.68,208.63 242.05,208.63Z" />
+        </vector>
+    </aapt:attr>
+    <target android:name="mark0">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="900"
+                android:interpolator="@android:anim/linear_interpolator"
+                android:repeatCount="infinite"
+                android:startOffset="0">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.25" />
+                    <keyframe android:fraction="0.2" android:value="1" />
+                    <keyframe android:fraction="0.45" android:value="1" />
+                    <keyframe android:fraction="0.8" android:value="0.25" />
+                    <keyframe android:fraction="1" android:value="0.25" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="mark1">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="900"
+                android:interpolator="@android:anim/linear_interpolator"
+                android:repeatCount="infinite"
+                android:startOffset="80">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.25" />
+                    <keyframe android:fraction="0.2" android:value="1" />
+                    <keyframe android:fraction="0.45" android:value="1" />
+                    <keyframe android:fraction="0.8" android:value="0.25" />
+                    <keyframe android:fraction="1" android:value="0.25" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="mark2">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="900"
+                android:interpolator="@android:anim/linear_interpolator"
+                android:repeatCount="infinite"
+                android:startOffset="160">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.25" />
+                    <keyframe android:fraction="0.2" android:value="1" />
+                    <keyframe android:fraction="0.45" android:value="1" />
+                    <keyframe android:fraction="0.8" android:value="0.25" />
+                    <keyframe android:fraction="1" android:value="0.25" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="mark3">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="900"
+                android:interpolator="@android:anim/linear_interpolator"
+                android:repeatCount="infinite"
+                android:startOffset="240">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.25" />
+                    <keyframe android:fraction="0.2" android:value="1" />
+                    <keyframe android:fraction="0.45" android:value="1" />
+                    <keyframe android:fraction="0.8" android:value="0.25" />
+                    <keyframe android:fraction="1" android:value="0.25" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="mark4">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="900"
+                android:interpolator="@android:anim/linear_interpolator"
+                android:repeatCount="infinite"
+                android:startOffset="320">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.25" />
+                    <keyframe android:fraction="0.2" android:value="1" />
+                    <keyframe android:fraction="0.45" android:value="1" />
+                    <keyframe android:fraction="0.8" android:value="0.25" />
+                    <keyframe android:fraction="1" android:value="0.25" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="mark5">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="900"
+                android:interpolator="@android:anim/linear_interpolator"
+                android:repeatCount="infinite"
+                android:startOffset="400">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.25" />
+                    <keyframe android:fraction="0.2" android:value="1" />
+                    <keyframe android:fraction="0.45" android:value="1" />
+                    <keyframe android:fraction="0.8" android:value="0.25" />
+                    <keyframe android:fraction="1" android:value="0.25" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>

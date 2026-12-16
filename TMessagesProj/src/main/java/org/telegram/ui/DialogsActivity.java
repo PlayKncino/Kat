@@ -117,6 +117,7 @@ import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.KatDefaultChats;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
@@ -508,6 +509,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
+    private ActionBarMenuItem katBotItem;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -2412,6 +2414,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (!onlySelect && parentPage.isDefaultDialogType() && slidingView == null && viewHolder.itemView instanceof DialogCell) {
                 DialogCell dialogCell = (DialogCell) viewHolder.itemView;
                 long dialogId = dialogCell.getDialogId();
+                if (KatDefaultChats.isPlaceholder(currentAccount, dialogId) || actionBar.isActionModeShowed(null) && isKatTopRow(parentPage, dialogId)) {
+                    return 0;
+                }
                 if (actionBar.isActionModeShowed(null)) {
                     TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialogId);
                     if (!allowMoving || dialog == null || !isDialogPinned(dialog) || DialogObject.isFolderDialogId(dialogId) || isPageUnreadOnly(parentPage)) {
@@ -2454,7 +2459,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             DialogCell dialogCell = (DialogCell) target.itemView;
             long dialogId = dialogCell.getDialogId();
             TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialogId);
-            if (dialog == null || !isDialogPinned(dialog) || DialogObject.isFolderDialogId(dialogId)) {
+            if (dialog == null || !isDialogPinned(dialog) || DialogObject.isFolderDialogId(dialogId) || isKatTopRow(parentPage, dialogId)) {
                 return false;
             }
             int fromIndex = source.getAdapterPosition();
@@ -3364,6 +3369,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         fragmentSearchFieldWatcher.setDoNotCloseAfterFieldEmpty();
 
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+            if (folderId == 0 && communityId == 0 && !onlySelect) {
+                katBotItem = menu.addItem(1105, R.drawable.kat_bot);
+                katBotItem.setContentDescription("@" + KatDefaultChats.BOT_USERNAME);
+                katBotItem.setOnClickListener(v -> KatDefaultChats.openBotApp(currentAccount, this));
+            }
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
             optionsItem.setOnClickListener(v -> {
@@ -3443,7 +3453,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
                 // theme hook only recolors when the color differs from the last one applied
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
-                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
+                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.KatFullName));
                 ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 actionBar.setTitle(ssb, statusDrawable);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
@@ -8291,8 +8301,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         updateVisibleRows(MessagesController.UPDATE_MASK_SELECT_DIALOG);
     }
 
+    /** Saved Messages and the Kat bot do not take part in the reordering of the pinned chats of the main list. */
+    private boolean isKatTopRow(ViewPage page, long dialogId) {
+        return page.dialogsType == DIALOGS_TYPE_DEFAULT && KatDefaultChats.isTop(currentAccount, dialogId);
+    }
+
     private boolean onItemLongClick(RecyclerListView listView, View view, int position, float x, float y, int dialogsType, RecyclerListView.Adapter adapter) {
-        if (getParentActivity() == null || view instanceof DialogsHintCell) {
+        if (getParentActivity() == null || view instanceof DialogsHintCell || view instanceof DialogCell && KatDefaultChats.isPlaceholder(currentAccount, ((DialogCell) view).getDialogId())) {
             return false;
         }
         if (adapter.getItemViewType(position) == DialogsAdapter.VIEW_TYPE_FORWARD_TO_STORIES_CELL) {
@@ -8690,7 +8705,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     } else {
                         pinnedCount++;
                     }
-                } else if (!getMessagesController().isPromoDialog(dialog1.id, false)) {
+                } else if (!getMessagesController().isPromoDialog(dialog1.id, false) && !KatDefaultChats.isTop(currentAccount, dialog1.id)) {
                     break;
                 }
             }
@@ -8724,6 +8739,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             hasPinAction[0] = !(newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount);
         }
 
+        if (isKatTopRow(viewPages[0], dialogId)) {
+            hasPinAction[0] = false;
+        }
         if (hasPinAction[0]) {
             ActionBarMenuSubItem unpinItem = new ActionBarMenuSubItem(getParentActivity(), !hasFolders && isCommunityCell, false);
             if (isDialogPinned(dialog)) {
@@ -9279,7 +9297,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             if (isDialogPinned(dialog)) {
                 pinnedCount++;
-            } else if (!getMessagesController().isPromoDialog(dialog.id, false)) {
+            } else if (!getMessagesController().isPromoDialog(dialog.id, false) && !KatDefaultChats.isTop(currentAccount, dialog.id)) {
                 break;
             }
         }
@@ -9366,7 +9384,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     } else {
                         pinnedCount++;
                     }
-                } else if (!getMessagesController().isPromoDialog(dialog.id, false)) {
+                } else if (!getMessagesController().isPromoDialog(dialog.id, false) && !KatDefaultChats.isTop(currentAccount, dialog.id)) {
                     break;
                 }
             }
@@ -10015,7 +10033,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 final boolean isBot = user != null && user.bot && !MessagesController.isSupportUser(user);
 
-                if (pinned) {
+                if (isKatTopRow(viewPages[0], dialog.id)) {
+                    // its place is changed in Kat Settings: neither pin nor unpin
+                } else if (pinned) {
                     canUnpinCount++;
                 } else {
                     canPinCount++;
@@ -14025,6 +14045,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor1 * factor2 * factor3;
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
+        FragmentFloatingButton.setAnimatedVisibility(katBotItem, factor);
     }
 
     private void checkUi_itemPasscodeVisibility() {

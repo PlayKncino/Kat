@@ -6733,7 +6733,7 @@ public class AndroidUtilities {
     public static String getBuildVersionInfo() {
         try {
             PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
-            int code = pInfo.versionCode / 10;
+            int code = BuildConfig.TELEGRAM_VERSION_CODE;
             String abi = "";
             switch (pInfo.versionCode % 10) {
                 case 1:

@@ -74,6 +74,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.KatDefaultChats;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
@@ -1743,6 +1744,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                                 messageString = getString(parentFragment != null && parentFragment.isQuote ? R.string.SavedMessagesInfoQuote : R.string.SavedMessagesInfo);
                                 showChecks = false;
                                 drawTime = false;
+                            } else if (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && KatDefaultChats.isPlaceholder(currentAccount, currentDialogId)) {
+                                messageString = KatDefaultChats.getPlaceholderText(currentDialogId);
+                                showChecks = false; // no date, but the time pill still carries the pin
                             } else {
                                 messageString = "";
                             }
@@ -3382,7 +3386,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             MessagesController.DialogFilter filter = MessagesController.getInstance(currentAccount).selectedDialogFilter[dialogsType == 8 ? 1 : 0];
                             drawPin = filter != null && filter.pinnedDialogs.indexOfKey(dialog.id) >= 0;
                         } else {
-                            drawPin = currentDialogFolderId == 0 && dialog.pinned;
+                            drawPin = currentDialogFolderId == 0 && (dialog.pinned || dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && KatDefaultChats.isTop(currentAccount, dialog.id));
                         }
                         if (message != null) {
                             lastSendState = message.messageOwner.send_state;
@@ -3396,6 +3400,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     currentEditDate = 0;
                     lastMessageDate = 0;
                     clearingDialog = false;
+                    if (mask == 0) {
+                        drawPin = dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && KatDefaultChats.isPlaceholder(currentAccount, currentDialogId);
+                        if (drawPin) {
+                            // the recycled row still has the message of its previous chat
+                            message = null;
+                            groupMessages = null;
+                        }
+                    }
                 }
                 drawAvatarSelector = currentDialogId != 0 && currentDialogId == RightSlidingDialogContainer.fragmentDialogId;
             } else {
@@ -6307,6 +6319,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).dialogs_dict.get(currentDialogId);
             if (dialog == null) {
                 if (dialogsType == DialogsActivity.DIALOGS_TYPE_FORWARD && lastDrawnDialogId != currentDialogId) {
+                    lastDrawnDialogId = currentDialogId;
+                    return true;
+                }
+                if (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && KatDefaultChats.isPlaceholder(currentAccount, currentDialogId)) {
                     lastDrawnDialogId = currentDialogId;
                     return true;
                 }

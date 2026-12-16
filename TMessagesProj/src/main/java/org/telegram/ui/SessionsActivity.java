@@ -758,11 +758,11 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
         session.platform = "Android";
         session.device_model = Build.MANUFACTURER + " " + Build.MODEL;
         session.system_version = "SDK " + Build.VERSION.SDK_INT;
-        session.app_name = "Telegram Android";
+        session.app_name = getString(R.string.KatFullName);
         session.app_version = "";
         try {
             final PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
-            session.app_version = pInfo.versionName + " (" + pInfo.versionCode + ")";
+            session.app_version = pInfo.versionName + " (" + org.telegram.messenger.KatBranding.telegramCode(pInfo.versionCode) + ")";
             if (BuildVars.DEBUG_PRIVATE_VERSION) {
                 session.app_version += " pbeta";
             } else if (BuildVars.DEBUG_VERSION) {

@@ -75,6 +75,14 @@ public class KatBranding {
         return value;
     }
 
+    /**
+     * Kat's version code has two more digits, because Google Play wants a higher one in every update.
+     * This is the one Telegram's own build would have.
+     */
+    public static int telegramCode(int versionCode) {
+        return BuildConfig.TELEGRAM_VERSION_CODE * 10 + versionCode % 10;
+    }
+
     private static String smsHash;
 
     /** SMS Retriever hash: depends on the package name and signing certificate, so it can't be hardcoded. */

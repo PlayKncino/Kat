@@ -188,7 +188,7 @@ public class KatMessageDetailsSheet extends BottomSheet {
 
     private void copy(String value) {
         if (!TextUtils.isEmpty(value) && AndroidUtilities.addToClipboard(value) && topBulletinContainer != null) {
-            getBulletinFactory().createCopyBulletin(getString(R.string.TextCopied)).show();
+            getBulletinFactory().createKatCopyBulletin().show();
         }
     }
 

@@ -12,6 +12,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import org.telegram.messenger.KatDefaultChats;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -35,7 +36,9 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
     public static final int BUTTON_SEARCH_DOWN = 5;
     public static final int BUTTON_SEARCH_UP = 6;
 
-    private static final int BUTTONS_COUNT = 7;
+    public static final int BUTTON_KAT_BOT = 7; // drawn right above the attach one
+
+    private static final int BUTTONS_COUNT = 8;
 
     private static final int ANIMATOR_ID_VISIBILITY = 1;
     private static final int ANIMATOR_ID_COUNTER_VISIBILITY = 2;
@@ -47,7 +50,8 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         R.drawable.reactionbutton,
         R.drawable.menu_poll_notify,
         R.drawable.pagedown,
-        R.drawable.pagedown
+        R.drawable.pagedown,
+        R.drawable.kat_bot
     };
 
     private final String[] buttonDescriptions = new String[] {
@@ -57,7 +61,8 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         LocaleController.getString(R.string.AccDescrReactionMentionDown),
         LocaleController.getString(R.string.AccDescrPollVotesMentionDown),
         LocaleController.getString(R.string.AccDescrSearchPrev),
-        LocaleController.getString(R.string.AccDescrSearchNext)
+        LocaleController.getString(R.string.AccDescrSearchNext),
+        "@" + KatDefaultChats.BOT_USERNAME
     };
 
     private final Theme.ResourcesProvider resourcesProvider;
@@ -166,7 +171,8 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
     private void checkButtonsPositionsAndVisibility() {
         float totalHeight = 0;
 
-        for (int buttonId = 0; buttonId < buttonHolders.length; buttonId++) {
+        for (int i = 0; i < buttonHolders.length; i++) {
+            final int buttonId = i == 0 ? BUTTON_ATTACH : i == 1 ? BUTTON_KAT_BOT : i - 1;
             ButtonHolder holder = buttonHolders[buttonId];
 
             if (holder == null) {
@@ -180,7 +186,9 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
             holder.button.setAlpha(visibility);
             holder.button.setScaleX(lerp(0.7f, 1f, visibility));
             holder.button.setScaleY(lerp(0.7f, 1f, visibility));
-            if (buttonId != BUTTON_ATTACH) {
+            if (buttonId == BUTTON_KAT_BOT) {
+                holder.button.setTranslationY(-totalHeight);
+            } else if (buttonId != BUTTON_ATTACH) {
                 holder.button.setTranslationY(dp(80) * (1f - visibility) - totalHeight);
             }
 
@@ -224,7 +232,7 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
                 buttonId == BUTTON_ATTACH ? 300 : 280);
 
             int size = 56, iconSize = 48;
-            if (buttonId == BUTTON_ATTACH) {
+            if (buttonId == BUTTON_ATTACH || buttonId == BUTTON_KAT_BOT) {
                 size = 50;
                 iconSize = 32;
             }

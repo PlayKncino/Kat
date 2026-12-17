@@ -28,8 +28,8 @@ Necesita Android Studio, SDK 36, NDK 27.2.12479018 y CMake 3.22.1.
 
 ## Versión
 
-La de Telegram más un número de Kat: `13.4.6.0`. Está en `gradle.properties`: `KAT_VERSION` (de 0 a 99) sube uno con
-cada actualización publicada y vuelve a 0 al cambiar `APP_VERSION_NAME` y `APP_VERSION_CODE`. El código interno que exige
+La de Telegram más un número de Kat: `13.4.6.0`. Está en `gradle.properties`: `KAT_VERSION` (de 0 a 99) se queda en 0 hasta que la
+app sea pública; desde entonces sube uno con cada actualización publicada y vuelve a 0 al cambiar `APP_VERSION_NAME` y `APP_VERSION_CODE`. El código interno que exige
 Google Play (`7421` + `00` + un dígito) sale solo y siempre va en aumento.
 
 ## Notificaciones push
@@ -48,9 +48,12 @@ Google Play (`7421` + `00` + un dígito) sale solo y siempre va en aumento.
 - "Acciones recientes" en los ⋮ del chat (administradores de supergrupos y canales): `kat_recent_actions` en `ChatActivity`
 - Permisos, expulsados, administradores y acciones recientes junto al lápiz de la ficha: `kat_permissions`… en `ProfileActivity`; se esconden al deslizar para dejar ver el título
 - Mensajes guardados y @HeyKatAI siempre arriba: `messenger/KatDefaultChats.java`, llamado desde `MessagesController.sortDialogs`. Es un fijado simulado y local: no se puede desfijar, y nada se envía al servidor
-- Ajustes de Kat: `ui/KatSettingsActivity.java`; los valores se guardan con `messenger/KatConfig.java`
+- Ajustes de @HeyKatAI (miniapp): en Ajustes, debajo de los de Kat Messenger, y al editar un grupo que administras (`ui/Components/KatGroupBotCell`, que si el bot falta o no es administrador sugiere agregarlo o nombrarlo); los abre `KatDefaultChats`
+- Ajustes de Kat Messenger: `ui/KatSettingsActivity.java`; los valores se guardan con `messenger/KatConfig.java`
 - Miniapp de @HeyKatAI junto a los ⋮ de la lista de chats: `katBotItem` en `DialogsActivity`
-- Botón del bot junto al de adjuntar, escribe `@HeyKatAI ` al inicio del mensaje: `katBotButton` en `ChatActivityEnterView`; se quita en Ajustes de Kat
+- Botón del bot junto al de adjuntar, escribe `@HeyKatAI ` al inicio del mensaje: `katBotButton` en `ChatActivityEnterView`; mientras se escribe es una burbuja sobre el de enviar (`BUTTON_KAT_BOT`); se quita en Ajustes de Kat
+- Consultas inline que se perdían sin aviso (fallo de Telegram): `MentionsAdapter`, buscar `kat`/`Kat`
+- Fila "Ajustes de Kat Messenger" en los ajustes de la miniapp de @HeyKatAI: `kat_request_app_info` y `kat_open_settings` en `BotWebViewContainer` (solo para ese bot); la fila está en `static/app.js` del bot, y en otros clientes no aparece
 - Aviso al copiar un id o un dato de mensaje: `createKatCopyBulletin` en `BulletinFactory` (el de Telegram no sale en Android 12L o posterior)
 - Pantalla de carga con el código morse animado (Android 12 o posterior): `drawable/tg_splash_320.xml`, generado por `Tools/KatBrand.java`
 

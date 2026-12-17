@@ -5175,12 +5175,16 @@ public class ChatActivityEnterView extends FrameLayout implements
             return;
         }
         katBotButton = new ImageView(getContext()) {
+            private final AnimatedFloat shown = new AnimatedFloat(this, 200, CubicBezierInterpolator.EASE_OUT_QUINT);
             private final ViewTreeObserver.OnPreDrawListener followAttach = () -> {
-                // it always looks like the attach button, whatever animates that one
-                final boolean hidden = editingMessageObject != null || SystemClock.uptimeMillis() < clipHoldUntil;
-                setAlpha(hidden ? 0f : attachButton.getAlpha() * (1f - dictationButtonsHidden));
-                setScaleX(attachButton.getScaleX());
-                setScaleY(attachButton.getScaleY());
+                // without text it comes and goes with the attach button; while writing it is a bubble over the send button
+                final boolean hidden = editingMessageObject != null || recordingAudioVideo || audioToSend != null || SystemClock.uptimeMillis() < clipHoldUntil;
+                final boolean hasText = messageEditText != null && messageEditText.length() > 0;
+                final float t = shown.set(!hidden && !hasText && attachButtonAlpha > 0.5f);
+                setKatBotBubbleVisible(!hidden && dictationButtonsHidden == 0f && isKatBotBubbleNeeded());
+                setAlpha(t * (1f - dictationButtonsHidden));
+                setScaleX(lerp(0.5f, 1f, t));
+                setScaleY(lerp(0.5f, 1f, t));
                 setTranslationX(attachButton.getTranslationX());
                 return true;
             };
@@ -5210,19 +5214,42 @@ public class ChatActivityEnterView extends FrameLayout implements
         katBotButton.setContentDescription("@" + KatDefaultChats.BOT_USERNAME);
         katBotButton.setVisibility(GONE);
         messageEditTextContainer.addView(katBotButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, DEFAULT_HEIGHT, 0));
-        katBotButton.setOnClickListener(v -> {
-            if (messageEditText == null || !sendPlainEnabled || adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress()) {
-                return;
-            }
-            final Editable text = messageEditText.getText();
-            final String mention = "@" + KatDefaultChats.BOT_USERNAME + " ";
-            if (!text.toString().startsWith(mention)) {
-                text.insert(0, mention);
-            }
-            messageEditText.setSelection(messageEditText.length());
-            openKeyboard();
-        });
+        katBotButton.setOnClickListener(v -> mentionKatBot());
         updateKatBotButton();
+    }
+
+    public void mentionKatBot() {
+        if (messageEditText == null || !sendPlainEnabled || adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress()) {
+            return;
+        }
+        final Editable text = messageEditText.getText();
+        final String mention = "@" + KatDefaultChats.BOT_USERNAME + " ";
+        if (!text.toString().startsWith(mention)) {
+            text.insert(0, mention);
+        }
+        messageEditText.setSelection(messageEditText.length());
+        openKeyboard();
+    }
+
+    /** While writing, until the bot is already mentioned. */
+    private boolean isKatBotBubbleNeeded() {
+        return getVisibility() == VISIBLE && isKatBotButtonShown() && sendPlainEnabled && !dictTypingIntoField() && messageEditText != null && messageEditText.length() > 0
+            && !messageEditText.getText().toString().startsWith("@" + KatDefaultChats.BOT_USERNAME + " ");
+    }
+
+    private ChatActivitySideControlsButtonsLayout katSideButtons;
+    public void setKatSideButtons(ChatActivitySideControlsButtonsLayout sideButtons) {
+        katSideButtons = sideButtons;
+    }
+
+    private boolean katBotBubbleVisible;
+    private void setKatBotBubbleVisible(boolean visible) {
+        if (katBotBubbleVisible == visible || katSideButtons == null) {
+            return;
+        }
+        katBotBubbleVisible = visible;
+        // not now: this is called while drawing
+        post(() -> katSideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_KAT_BOT, katBotBubbleVisible, true));
     }
 
     private boolean isKatBotButtonShown() {
@@ -20699,7 +20726,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean isCaptionNearAttach() {
-        return messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(isKatBotButtonShown() ? DEFAULT_HEIGHT * 2 : DEFAULT_HEIGHT))) || LocaleController.isRTL;
+        return messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(DEFAULT_HEIGHT))) || LocaleController.isRTL;
     }
 
     public boolean isInTopViewVisibilityAnimating() {

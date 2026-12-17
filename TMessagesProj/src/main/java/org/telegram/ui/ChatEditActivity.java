@@ -93,6 +93,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.EditTextEmoji;
 import org.telegram.ui.Components.ImageUpdater;
+import org.telegram.ui.Components.KatGroupBotCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LoadingSpan;
 import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
@@ -163,6 +164,8 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
     private TextInfoPrivacyCell stickersInfoCell;
 
     private LinearLayout infoContainer;
+    private KatGroupBotCell katBotSettingsCell;
+    private ShadowSectionCell katBotSettingsSectionCell;
     private LinearLayout balanceContainer;
     private TextCell membersCell;
     private TextCell memberRequestsCell;
@@ -466,6 +469,9 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         updateColorCell();
         AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
         updateFields(true, true);
+        if (katBotSettingsCell != null) {
+            katBotSettingsCell.check();
+        }
         imageUpdater.onResume();
     }
 
@@ -1145,6 +1151,9 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
                                         return;
                                     }
                                     chatId = param;
+                                    if (katBotSettingsCell != null) {
+                                        katBotSettingsCell.setChatId(chatId);
+                                    }
                                     currentChat = getMessagesController().getChat(param);
                                     if (info != null) {
                                         info.hidden_prehistory = true;
@@ -1194,6 +1203,14 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
                 settingsSectionCell.setFixedSize(12);
             }
             linearLayout1.addView(settingsSectionCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+
+        if (currentChat != null) { // Kat: the bot's settings for this group, in a section of their own
+            katBotSettingsCell = new KatGroupBotCell(context, this, chatId);
+            ThemeBind.selectorBackground(katBotSettingsCell, Theme.getSelectorDrawable(false), null, ThemeBind.of(Theme.key_listSelector));
+            linearLayout1.addView(katBotSettingsCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            katBotSettingsSectionCell = new ShadowSectionCell(context);
+            linearLayout1.addView(katBotSettingsSectionCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
         infoContainer = new LinearLayout(context);
@@ -1820,6 +1837,9 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
                 }
                 boolean infoWasEmpty = info == null;
                 info = chatFull;
+                if (katBotSettingsCell != null) {
+                    katBotSettingsCell.setInfo(chatFull);
+                }
                 checkWelcomeMessagesValue();
                 updateCanForum();
                 historyHidden = !ChatObject.isChannel(currentChat) || info.hidden_prehistory;
@@ -2321,6 +2341,13 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             }
         }
         boolean isPrivate = !ChatObject.isPublic(currentChat);
+
+        if (katBotSettingsCell != null) {
+            katBotSettingsCell.setChatId(chatId);
+            final boolean shown = KatGroupBotCell.isAvailable(currentChat);
+            katBotSettingsCell.setVisibility(shown ? View.VISIBLE : View.GONE);
+            katBotSettingsSectionCell.setVisibility(shown ? View.VISIBLE : View.GONE);
+        }
 
         if (settingsSectionCell != null) {
             settingsSectionCell.setVisibility(/*signCell == null && */typeCell == null && (linkedCell == null || linkedCell.getVisibility() != View.VISIBLE) && (historyCell == null || historyCell.getVisibility() != View.VISIBLE) && (locationCell == null || locationCell.getVisibility() != View.VISIBLE) ? View.GONE : View.VISIBLE);

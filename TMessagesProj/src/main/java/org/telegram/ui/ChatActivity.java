@@ -2203,6 +2203,7 @@ public class ChatActivity extends BaseFragment implements
         public void onTextChanged(final CharSequence text, boolean bigChange, boolean fromDraft) {
             MediaController.getInstance().setInputFieldHasText(!TextUtils.isEmpty(text) || chatActivityEnterView.isEditingMessage());
             if (mentionContainer != null && mentionContainer.getAdapter() != null) {
+                mentionContainer.getAdapter().setNeedBotContext(!chatActivityEnterView.isEditingMessage()); // Kat: it could stay off after editing
                 mentionContainer.getAdapter().searchUsernameOrHashtag(text, chatActivityEnterView.getCursorPosition(), messages, false, false);
             }
             if (waitingForCharaterEnterRunnable != null) {
@@ -10235,6 +10236,7 @@ public class ChatActivity extends BaseFragment implements
     private boolean lastSidebarAttach;
     private void updateSideButtonsForAttach() {
         if (chatActivityEnterView == null) return;
+        chatActivityEnterView.setKatSideButtons(sideControlsButtonsLayout);
         chatActivityEnterView.setSideButtonsForAttach(isAttachInSideButtons() ? sideControlsButtonsLayout : null);
         final boolean sidebarAttach = isSidebarAttach();
         if (lastSidebarAttach != sidebarAttach) {
@@ -48431,6 +48433,8 @@ public class ChatActivity extends BaseFragment implements
             goToNextOrPrevSearchMessage(true);
         } else if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_SEARCH_DOWN) {
             goToNextOrPrevSearchMessage(false);
+        } else if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_KAT_BOT) {
+            chatActivityEnterView.mentionKatBot();
         } else if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH) {
             if (chatAttachAlert != null) {
                 chatAttachAlert.setEditingMessageObject(0, null);

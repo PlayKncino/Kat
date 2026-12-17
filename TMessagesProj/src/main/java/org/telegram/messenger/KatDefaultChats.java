@@ -101,13 +101,38 @@ public class KatDefaultChats {
 
     /** The mini app of the bot, or its chat if it has none. */
     public static void openBotApp(int account, BaseFragment fragment) {
+        openBotApp(account, fragment, null);
+    }
+
+    /** The mini app's own settings. */
+    public static void openBotSettings(int account, BaseFragment fragment) {
+        openBotApp(account, fragment, "settings");
+    }
+
+    /** The mini app's settings of a group, for its administrators. */
+    public static void openBotGroupSettings(int account, BaseFragment fragment, TLRPC.Chat chat) {
+        final long botApiId = ChatObject.isChannel(chat) ? -1000000000000L - chat.id : -chat.id;
+        openBotApp(account, fragment, "gs_" + botApiId + "_lang"); // "lang" is the first screen, with all of them
+    }
+
+    /** @param param where the mini app opens (startapp); null is its home */
+    private static void openBotApp(int account, BaseFragment fragment, String param) {
+        withBot(account, bot -> {
+            if (bot != null && fragment.getParentActivity() != null) {
+                MessagesController.getInstance(account).openApp(null, bot, param, fragment.getClassGuid(), null);
+            }
+        });
+    }
+
+    /** The bot, asked for by its username if this account has never seen it; null if it cannot be found. */
+    public static void withBot(int account, Utilities.Callback<TLRPC.User> callback) {
         final MessagesController controller = MessagesController.getInstance(account);
-        final TLRPC.User bot = controller.getUser(BOT_ID);
-        if (bot != null && !bot.min) {
-            controller.openApp(bot, fragment.getClassGuid());
-        } else {
-            controller.openByUserName(BOT_USERNAME, fragment, 1);
+        final TLRPC.User known = controller.getUser(BOT_ID);
+        if (known != null && !known.min) {
+            callback.run(known);
+            return;
         }
+        controller.getUserNameResolver().resolve(BOT_USERNAME, id -> callback.run(id != null && id == BOT_ID ? controller.getUser(BOT_ID) : null));
     }
 
     private static void loadBot(int account, MessagesController controller) {

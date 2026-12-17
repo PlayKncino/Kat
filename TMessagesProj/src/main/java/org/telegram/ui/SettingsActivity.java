@@ -74,6 +74,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.KatBranding;
+import org.telegram.messenger.KatDefaultChats;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
@@ -715,6 +716,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private ArrayList<Integer> accountNumbers = new ArrayList<>();
     private static final int ID_KAT_SETTINGS = 1000;
+    private static final int ID_KAT_BOT_SETTINGS = 1001;
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         if (searchItem.isSearchFieldVisible2()) {
@@ -809,6 +811,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         items.add(UItem.asShadow(null));
         items.add(SettingCell.Factory.of(ID_KAT_SETTINGS, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.notification, getString(R.string.KatSettings), getString(R.string.KatSettingsInfo)));
+        items.add(SettingCell.Factory.of(ID_KAT_BOT_SETTINGS, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.msg_bot, getString(R.string.KatBotSettings), getString(R.string.KatBotSettingsInfo)));
         items.add(UItem.asShadow(null));
         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
@@ -914,6 +917,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         switch (item.id) {
             case ID_KAT_SETTINGS:
                 presentSettingFragment(new KatSettingsActivity());
+                break;
+            case ID_KAT_BOT_SETTINGS:
+                KatDefaultChats.openBotSettings(currentAccount, this);
                 break;
             case 1:
                 presentSettingFragment(new UserInfoActivity());

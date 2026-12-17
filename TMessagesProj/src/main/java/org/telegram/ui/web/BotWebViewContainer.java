@@ -95,6 +95,7 @@ import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
+import org.telegram.messenger.KatDefaultChats;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
@@ -143,6 +144,7 @@ import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.voip.AnimatedFileInfo;
 import org.telegram.ui.Components.voip.CellFlickerDrawable;
 import org.telegram.ui.DialogsActivity;
+import org.telegram.ui.KatSettingsActivity;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.MultiContactsSelectorBottomSheet;
 import org.telegram.ui.OAuthSheet;
@@ -2468,6 +2470,25 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         FileLog.e(e);
                     }
                 });
+                break;
+            }
+            case "kat_request_app_info": { // Kat: its bot's mini app asks whether it was opened from Kat
+                if (botUser == null || botUser.id != KatDefaultChats.BOT_ID) return;
+                notifyEvent(requestContext, "kat_app_info", obj("version", BuildVars.BUILD_VERSION_STRING));
+                break;
+            }
+            case "kat_open_settings": {
+                if (botUser == null || botUser.id != KatDefaultChats.BOT_ID) return;
+                if (isRequestingPageOpen || System.currentTimeMillis() - lastClickMs > 10_000) {
+                    return;
+                }
+                lastClickMs = 0;
+                final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
+                if (lastFragment == null) return;
+                lastFragment.presentFragment(new KatSettingsActivity());
+                if (delegate != null) {
+                    delegate.onCloseToTabs();
+                }
                 break;
             }
             case "web_app_biometry_open_settings": {

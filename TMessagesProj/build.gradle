@@ -165,6 +165,7 @@ android {
         buildConfigField 'int', 'KAT_API_ID', katApiId
         buildConfigField 'int', 'TELEGRAM_VERSION_CODE', APP_VERSION_CODE
         buildConfigField 'String', 'KAT_API_HASH', "\"${rootProject.ext.katProp('KAT_API_HASH', '')}\""
+        buildConfigField 'String', 'KAT_BRIDGE_KEY', "\"${rootProject.ext.katProp('KAT_BRIDGE_KEY', '')}\""
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 

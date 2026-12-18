@@ -676,6 +676,28 @@
             android:exported="false"
         />
 
+        <!-- Kat: @HeyKatAI's chat on the home screen -->
+        <receiver android:name=".KatBotWidgetProvider" android:exported="false" android:label="@string/KatBotWidgetName">
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/kat_bot_widget_info" />
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".KatBotWidgetService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
+
+        <activity
+            android:name="org.telegram.ui.KatWidgetVoiceActivity"
+            android:theme="@style/Theme.TMessages.Transparent"
+            android:excludeFromRecents="true"
+            android:taskAffinity="app.kat.widgetvoice"
+            android:launchMode="singleTask"
+            android:exported="false" />
+
         <receiver android:name=".ContactsWidgetProvider" android:exported="false">
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/contacts_widget_info" />

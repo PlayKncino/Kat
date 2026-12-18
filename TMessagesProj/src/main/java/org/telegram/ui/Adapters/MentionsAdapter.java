@@ -51,6 +51,7 @@ import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.TLObject;
@@ -167,6 +168,9 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
     // Kat: inline queries that were silently lost
     private Runnable katRetryRunnable;
     private String katRetriedQuery;
+    private Runnable katTimeoutRunnable;
+    private boolean katCacheLookup;
+    private static final long KAT_TIMEOUT = 10_000;
     private static final HashSet<Long> katRefreshedBots = new HashSet<>();
     private Location lastKnownLocation;
 
@@ -687,7 +691,22 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
 //        }, 600);
 //    }
 
+    /** The current query is being asked, or its results are there. If not it was lost, and the same text asks again. */
+    private boolean isKatQueryAlive() {
+        return contextQueryRunnable != null || contextQueryReqid != 0 || katCacheLookup || katRetryRunnable != null || !inlineMediaEnabled
+            || foundContextBot != null && foundContextBot.bot_inline_geo && lastKnownLocation == null
+            || searchResultBotContext != null && (!searchResultBotContext.isEmpty() || searchResultBotContextSwitch != null || searchResultBotWebViewSwitch != null);
+    }
+
+    private void cancelKatTimeout() {
+        if (katTimeoutRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(katTimeoutRunnable);
+            katTimeoutRunnable = null;
+        }
+    }
+
     private void cancelKatRetry() {
+        cancelKatTimeout();
         if (katRetryRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(katRetryRunnable);
             katRetryRunnable = null;
@@ -696,15 +715,26 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
 
     /** Known only in part (seen in a group), or from before it had inline mode: queries to it fail or are never sent. */
     private static boolean needsKatRefresh(TLRPC.User user) {
-        return user.bot && (user.min || user.bot_inline_placeholder == null) && katRefreshedBots.add(user.id);
+        return user.bot && (user.min || user.bot_inline_placeholder == null) && !katRefreshedBots.contains(user.id);
+    }
+
+    /** How long to wait before asking again; a long FLOOD_WAIT is not worth it. */
+    private static long retryDelay(TLRPC.TL_error error) {
+        if (error.text != null && error.text.startsWith("FLOOD_WAIT_")) {
+            return Utilities.parseInt(error.text) * 1000L + 200;
+        }
+        return 700;
     }
 
     private static boolean isTemporaryError(TLRPC.TL_error error) {
+        if (error != null && error.text != null && error.text.startsWith("FLOOD_WAIT_")) {
+            return Utilities.parseInt(error.text) <= 5;
+        }
         return error != null && (error.code < 0 || error.code >= 500 || error.text != null && error.text.contains("TIMEOUT"));
     }
 
     private void searchForContextBot(final String username, final String query) {
-        if (foundContextBot != null && foundContextBot.username != null && foundContextBot.username.equals(username) && searchingContextQuery != null && searchingContextQuery.equals(query)) {
+        if (foundContextBot != null && foundContextBot.username != null && foundContextBot.username.equals(username) && searchingContextQuery != null && searchingContextQuery.equals(query) && isKatQueryAlive()) {
             return;
         }
         if (foundContextBot != null) {
@@ -802,6 +832,9 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                             if (user == null && object instanceof TLRPC.User) {
                                 user = (TLRPC.User) object;
                             }
+                            if (error == null && user != null) {
+                                katRefreshedBots.add(user.id);
+                            }
                             processFoundUser(user);
                             if (user == null && error != null && !(error.text != null && error.text.startsWith("USERNAME_"))) {
                                 noUserName = false; // it may exist: ask again with the next change
@@ -889,9 +922,13 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
         final String key = dialog_id + "_" + query + "_" + offset + "_" + dialog_id + "_" + user.id + "_" + (user.bot_inline_geo && lastKnownLocation.getLatitude() != -1000 ? lastKnownLocation.getLatitude() + lastKnownLocation.getLongitude() : "");
         final MessagesStorage messagesStorage = MessagesStorage.getInstance(currentAccount);
         RequestDelegate requestDelegate = (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (cache) {
+                katCacheLookup = false;
+            }
             if (!query.equals(searchingContextQuery)) {
                 return;
             }
+            cancelKatTimeout();
             contextQueryReqid = 0;
             if (cache && (response == null || isEmptyBotResults(response))) {
                 searchForContextBotResults(false, user, query, offset);
@@ -909,7 +946,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                         if (query.equals(searchingContextQuery) && foundContextBot != null && foundContextBot.id == user.id) {
                             searchForContextBotResults(false, user, query, offset);
                         }
-                    }, 700);
+                    }, retryDelay(error));
                     return; // still searching
                 }
             }
@@ -976,7 +1013,9 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             searchResultBotContextSwitchUserId = user.id;
         }
 
+        cancelKatTimeout();
         if (cache) {
+            katCacheLookup = true;
             messagesStorage.getBotCache(key, requestDelegate);
         } else {
             TLRPC.TL_messages_getInlineBotResults req = new TLRPC.TL_messages_getInlineBotResults();
@@ -995,6 +1034,17 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                 req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialog_id);
             }
             contextQueryReqid = ConnectionsManager.getInstance(currentAccount).sendRequest(req, requestDelegate, ConnectionsManager.RequestFlagFailOnServerErrors);
+            if (offset.length() == 0 && !query.equals(katRetriedQuery)) {
+                final int reqId = contextQueryReqid;
+                AndroidUtilities.runOnUIThread(katTimeoutRunnable = () -> {
+                    katTimeoutRunnable = null;
+                    if (reqId == contextQueryReqid && query.equals(searchingContextQuery) && foundContextBot != null && foundContextBot.id == user.id) {
+                        FileLog.d("kat: inline query without an answer, asked again");
+                        katRetriedQuery = query;
+                        searchForContextBotResults(false, user, query, offset);
+                    }
+                }, KAT_TIMEOUT);
+            }
         }
     }
 
@@ -1013,7 +1063,17 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
         return new ArrayList<>(seen.values());
     }
 
+    private CharSequence katLastText;
+    private int katLastPosition;
+    private ArrayList<MessageObject> katLastMessages;
+    private boolean katLastUsernameOnly, katLastForSearch;
+
     public void searchUsernameOrHashtag(CharSequence charSequence, int position, ArrayList<MessageObject> messageObjects, boolean usernameOnly, boolean forSearch) {
+        katLastText = charSequence;
+        katLastPosition = position;
+        katLastMessages = messageObjects;
+        katLastUsernameOnly = usernameOnly;
+        katLastForSearch = forSearch;
         final String text = charSequence == null ? "" : charSequence.toString();
         TLRPC.Chat currentChat = chat;
         TLRPC.User currentUser = user;
@@ -1955,7 +2015,14 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
     }
 
     public boolean isLongClickEnabled() {
-        return searchResultHashtags != null || searchResultCommands != null;
+        return searchResultHashtags != null || searchResultCommands != null || searchResultUsernames != null;
+    }
+
+    /** Kat: searches again what was being searched (after a recent inline bot was removed). */
+    public void katSearchAgain() {
+        if (katLastText != null) {
+            searchUsernameOrHashtag(katLastText, katLastPosition, katLastMessages, katLastUsernameOnly, katLastForSearch);
+        }
     }
 
     public boolean isBotCommands() {

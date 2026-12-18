@@ -153,6 +153,7 @@ import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LanguageDetector;
 import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.KatConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
@@ -5830,6 +5831,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 super.dispatchDraw(canvas);
                 if (animatedEmojiDrawable != null && animatedEmojiDrawable.getImageReceiver() != null) {
                     animatedEmojiDrawable.getImageReceiver().startAnimation();
+                }
+                // Kat: a Pro group's badge, on the photo's top corner while it's a circle (@HeyKatAI says who sees it)
+                if (chatId != 0 && !isTopic && expandProgress == 0 && !isPulledDown && org.telegram.messenger.KatRoleBadges.showsPro(currentAccount, chatId)) {
+                    final TLRPC.Chat katChat = getMessagesController().getChat(chatId);
+                    if (katChat != null && !ChatObject.isChannelAndNotMegaGroup(katChat)) {
+                        final float half = getMeasuredWidth() / 2f;
+                        // (all inside the circle: the photo is clipped round here)
+                        final float r = getMeasuredWidth() * 0.12f, border = r * 0.22f, edge = (half - r - border) * 0.7071f;
+                        final float cx = LocaleController.isRTL ? half - edge : half + edge;
+                        org.telegram.ui.Components.KatProBadge.draw(canvas, cx, half - edge, r, border, 0xFFFFFFFF, 1f);
+                    }
                 }
             }
         };
@@ -11812,7 +11824,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         channelDividerRow = rowCount++;
                     }
                 }
-                katIdRow = rowCount++;
+                katIdRow = KatConfig.isIdInProfiles() ? rowCount++ : -1;
                 infoStartRow = rowCount;
                 if (!isBot && (hasPhone || !hasInfo)) {
                     phoneRow = rowCount++;
@@ -11972,7 +11984,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
 
-                katIdRow = rowCount++;
+                katIdRow = KatConfig.isIdInProfiles() ? rowCount++ : -1;
                 if (actionsView == null) {
                     infoHeaderRow = rowCount++;
                 }

@@ -174,6 +174,11 @@ import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LanguageDetector;
 import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.KatConfig;
+import org.telegram.ui.Components.KatStatusDot;
+import org.telegram.messenger.KatRoleBadges;
+import org.telegram.ui.Components.KatStickerActions;
+import org.telegram.ui.Components.KatSettingsBackup;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.LocationController;
 import org.telegram.messenger.MediaController;
@@ -693,6 +698,8 @@ public class ChatActivity extends BaseFragment implements
     private boolean showPinBulletin;
     private int pinBullerinTag;
     protected boolean openKeyboardOnAttachMenuClose;
+    /** Kat: a chat to open with the keyboard up (the @HeyKatAI widget's field); taken by its next onResume. */
+    public static long katKeyboardFor;
     private FlagSecureReason flagSecure;
     public boolean isFullyVisible;
 
@@ -1303,6 +1310,16 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_STOP_LIVE_LOCATION = 118;
     public final static int OPTION_GIFT_ONCHAIN_OFFER_DECLINE = 119;
     public final static int OPTION_KAT_DETAILS = 1000;
+    private final KatRoleBadges.Listener katRolesListener = chatId -> {
+        if (currentChat != null && currentChat.id == chatId) {
+            updateVisibleRows();
+            if (avatarContainer != null && avatarContainer.getAvatarImageView() != null) {
+                avatarContainer.getAvatarImageView().invalidate();   // (the Pro badge)
+            }
+        }
+    };
+    public final static int OPTION_KAT_SAVE_STICKER = 1001;
+    public final static int OPTION_KAT_CREATE_STICKER = 1002;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -3412,6 +3429,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        KatRoleBadges.removeListener(katRolesListener);
         AndroidUtilities.cancelRunOnUIThread(addToChatsOfferEnd); // [NEWS-ADD-CHATS]
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
@@ -6568,6 +6586,7 @@ public class ChatActivity extends BaseFragment implements
                             canvas.translate(dp(24) * getSideMenuAlpha(), 0f);
                         }
                         imageReceiver.draw(canvas);
+                        drawKatStatusDot(canvas, message, imageReceiver);
                         canvas.restore();
 
                         if (!replaceAnimation && child.getTranslationY() != 0) {
@@ -6861,7 +6880,7 @@ public class ChatActivity extends BaseFragment implements
                 if (!foundTopView) {
                     scrolled = super.scrollVerticallyBy(dy, recycler, state);
                 }
-                final boolean allowPullingDownScroll = !isInPollAddOptionMode() && !hasSelectedMessages();
+                final boolean allowPullingDownScroll = KatConfig.isPullToNextChat() && !isInPollAddOptionMode() && !hasSelectedMessages();
                 if (allowPullingDownScroll && dy > 0 && scrolled == 0 && (ChatObject.isChannel(currentChat) && !currentChat.megagroup || isTopic && !UserObject.isBotForum(currentUser)) && chatMode != MODE_SAVED && chatMode != MODE_WELCOME_MESSAGES && chatMode != MODE_SCHEDULED && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING && !chatListView.isFastScrollAnimationRunning() && !chatListView.isMultiselect() && !isReport()) {
                     if (pullingDownOffset == 0 && pullingDownDrawable != null) {
                         if (nextChannels != null && !nextChannels.isEmpty()) {
@@ -7671,6 +7690,20 @@ public class ChatActivity extends BaseFragment implements
             }
             position--;
             Object object = mentionContainer.getAdapter().getItem(position);
+            // Kat: a recent inline bot can be taken out of the list
+            if (object instanceof TLRPC.User && ((TLRPC.User) object).bot && getMediaDataController().katIsRecentInlineBot(((TLRPC.User) object).id)) {
+                final TLRPC.User bot = (TLRPC.User) object;
+                AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
+                builder.setTitle(LocaleController.getString(R.string.KatRemoveRecentBot));
+                builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.KatRemoveRecentBotInfo, "@" + UserObject.getPublicUsername(bot))));
+                builder.setPositiveButton(LocaleController.getString(R.string.Remove), (dialogInterface, i) -> {
+                    getMediaDataController().katRemoveRecentInlineBot(bot.id);
+                    mentionContainer.getAdapter().katSearchAgain();
+                });
+                builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+                showDialog(builder.create());
+                return true;
+            }
             if (object instanceof MentionsAdapter.EphemeralCommand) {
                 MentionsAdapter.EphemeralCommand ephemeralCommand = (MentionsAdapter.EphemeralCommand) object;
                 if (mentionContainer.getAdapter().isBotCommands()) {
@@ -23905,7 +23938,7 @@ public class ChatActivity extends BaseFragment implements
                 String title = LocaleController.getString(R.string.BoostingRemoveRestrictionsSuccessTitle);
                 String subTitle = LocaleController.getString(R.string.BoostingRemoveRestrictionsSuccessSubTitle);
                 BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.chats_infotip, title, subTitle).show();
-            }, 350);
+            }, 500);
         } else if (id == NotificationCenter.chatInfoDidLoad) {
             TLRPC.ChatFull chatFull = (TLRPC.ChatFull) args[0];
             if (currentChat != null && chatFull.id == currentChat.id) {
@@ -31350,9 +31383,25 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onResume() {
+        if (katKeyboardFor != 0 && katKeyboardFor == dialog_id) {
+            // (the window takes a moment to have the focus when the app comes from the home screen: asked again until then)
+            katKeyboardFor = 0;
+            for (int delay : new int[]{400, 900, 1600}) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (chatActivityEnterView != null && getParentActivity() != null && fragmentView != null && !chatActivityEnterView.isKeyboardVisible()) {
+                        chatActivityEnterView.openKeyboard();
+                    }
+                }, delay);
+            }
+        }
         super.onResume();
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
+        if (currentChat != null && chatMode == MODE_DEFAULT && !ChatObject.isChannelAndNotMegaGroup(currentChat)) {
+            // Kat: what @HeyKatAI says of this group (role badges, Pro badge), asked at most every 30 minutes
+            KatRoleBadges.addListener(katRolesListener);
+            KatRoleBadges.request(currentAccount, currentChat, false);
+        }
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
             // the chat was kept open (back stack, app in background): the bot's description is not pushed by the server
             getMessagesController().reloadFullUserIfOutdated(currentUser, classGuid, 5000);
@@ -35680,6 +35729,18 @@ public class ChatActivity extends BaseFragment implements
                 getMediaDataController().addRecentSticker(MediaDataController.TYPE_FAVE, selectedObject, selectedObject.getDocument(), (int) (System.currentTimeMillis() / 1000), true);
                 break;
             }
+            case OPTION_KAT_SAVE_STICKER: {
+                KatStickerActions.showSaveSticker(this, selectedObject.getDocument());
+                break;
+            }
+            case OPTION_KAT_CREATE_STICKER: {
+                if (selectedObject.isGif()) {
+                    KatStickerActions.createFromGif(this, selectedObject);
+                } else {
+                    KatStickerActions.createFromPhoto(this, selectedObject);
+                }
+                break;
+            }
             case OPTION_KAT_DETAILS: {
                 showDialog(new KatMessageDetailsSheet(this, selectedObject, getResourceProvider()));
                 break;
@@ -39506,6 +39567,7 @@ public class ChatActivity extends BaseFragment implements
                     //}
 
                     messageCell.setShowTopic(true);
+                    KatSettingsBackup.decorate(currentAccount, message);
                     messageCell.setMessageObject(message, groupedMessages, pinnedBottom, pinnedTop, firstInChat, lastInChatList);
                     messageCell.setSpoilersSuppressed(chatListView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE);
                     messageCell.setHighlighted(highlightMessageId != Integer.MAX_VALUE && message.getId() == highlightMessageId);
@@ -41772,7 +41834,20 @@ public class ChatActivity extends BaseFragment implements
         }
 
         @Override
+        public void katBackupDownloaded(ChatMessageCell cell) {
+            final MessageObject message = cell.getMessageObject();
+            final int index = message == null ? -1 : messages.indexOf(message);
+            if (index >= 0 && chatAdapter != null) {
+                chatAdapter.updateRowAtPosition(chatAdapter.messagesStartRow + index);
+            }
+        }
+
+        @Override
         public void didPressBotButton(ChatMessageCell cell, TL_keyboard.KeyboardButtonProto button) {
+            if (KatSettingsBackup.isApplyButton(button)) {
+                KatSettingsBackup.applyFromMessage(ChatActivity.this, cell.getMessageObject());
+                return;
+            }
             if (isQuickRepliesOrWelcomeMessagesMode()) return;
 
             final TL_keyboard.TL_inlineButtonTypeUrl buttonTypeUrl = TLKeyboardHelper.getType(button, TL_keyboard.TL_inlineButtonTypeUrl.class);
@@ -43742,6 +43817,20 @@ public class ChatActivity extends BaseFragment implements
                 return getMessagesController().isOwner(currentChat.id, uid);
             }
             return false;
+        }
+
+        @Override
+        public int getKatRole(long uid) {
+            if (currentChat == null || chatMode != MODE_DEFAULT && chatMode != MODE_PINNED || ChatObject.isChannelAndNotMegaGroup(currentChat)) {
+                return 0;
+            }
+            KatRoleBadges.addListener(katRolesListener);
+            return KatRoleBadges.roleOf(currentAccount, currentChat, uid);
+        }
+
+        @Override
+        public void didPressKatRole(ChatMessageCell cell, int role) {
+            BulletinFactory.of(ChatActivity.this).createSimpleBulletin(new org.telegram.ui.Components.KatRoleBadgeSpan.BadgeDrawable(role).setSize(AndroidUtilities.dp(28)), KatRoleBadges.nameOf(role), KatRoleBadges.meaningOf(role)).show();
         }
 
         @Override
@@ -47896,6 +47985,20 @@ public class ChatActivity extends BaseFragment implements
             icons.add(R.drawable.outline_revert_24);
         }
 
+        if (type != -1 && !message.isSponsored() && !isEphemeral && !isQuickRepliesOrWelcomeMessagesMode() && !isPeerNoForwards() && !message.messageOwner.noforwards) {
+            final int deleteIndex = options.indexOf(OPTION_DELETE);
+            final int at = deleteIndex >= 0 ? deleteIndex : options.size();
+            if (KatStickerActions.canSave(message)) {
+                items.add(at, getString(R.string.KatStickerDownload));
+                options.add(at, OPTION_KAT_SAVE_STICKER);
+                icons.add(at, R.drawable.msg_download);
+            } else if (KatStickerActions.canCreateFromPhoto(this, message) || KatStickerActions.canCreateFromGif(this, message)) {
+                items.add(at, getString(R.string.KatCreateSticker));
+                options.add(at, OPTION_KAT_CREATE_STICKER);
+                icons.add(at, R.drawable.msg_sticker);
+            }
+        }
+
         if (type != -1 && !message.isSponsored() && !isEphemeral && !isQuickRepliesOrWelcomeMessagesMode()) {
             final int deleteIndex = options.indexOf(OPTION_DELETE);
             final int detailsIndex = deleteIndex >= 0 ? deleteIndex : options.size();
@@ -48607,6 +48710,25 @@ public class ChatActivity extends BaseFragment implements
         sponsoredAbout.addView(infoText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL));
 
         return sponsoredAbout;
+    }
+
+    /** Kat: the dot that tells how recently the sender was online, on the avatars in groups. */
+    private void drawKatStatusDot(Canvas canvas, MessageObject message, ImageReceiver avatar) {
+        if (message == null || message.isOutOwner() || !KatConfig.isStatusDots()) {
+            return;
+        }
+        final long fromId = message.getFromChatId();
+        if (fromId <= 0) {
+            return;
+        }
+        final int status = KatStatusDot.shown(currentAccount, getMessagesController().getUser(fromId));
+        if (status == KatStatusDot.NONE) {
+            return;
+        }
+        final float r = avatar.getImageWidth() / 2f;
+        final float offset = r * 0.7071f;
+        KatStatusDot.draw(canvas, avatar.getCenterX() + offset, avatar.getCenterY() + offset, Math.max(dp(3.5f), r * 0.24f), status,
+            getThemedColor(Theme.key_chat_inBubble), avatar.getAlpha(), themeDelegate);
     }
 
     public boolean isPeerNoForwards() {

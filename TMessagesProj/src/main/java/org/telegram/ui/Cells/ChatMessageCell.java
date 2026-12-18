@@ -563,6 +563,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public interface ChatMessageCellDelegate {
+
+        /** Kat: a settings backup file finished downloading, so it can now get its button. */
+        default void katBackupDownloaded(ChatMessageCell cell) {
+        }
         default boolean isReplyOrSelf() {
             return false;
         }
@@ -598,6 +602,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         default void didPressBoostCounter(ChatMessageCell cell) {
+        }
+
+        /** Kat: the role @HeyKatAI gives this user in the group (KatRoleBadges), 0 for none. */
+        default int getKatRole(long userId) {
+            return 0;
+        }
+
+        default void didPressKatRole(ChatMessageCell cell, int role) {
         }
 
         default void didPressChannelAvatar(ChatMessageCell cell, TLRPC.Chat chat, int postId, float touchX, float touchY, boolean asForward) {
@@ -1631,6 +1643,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private ButtonBounce adminLayoutBounce;
     private RectF boostCounterBounds;
     private BoostCounterSpan boostCounterSpan;
+    private org.telegram.ui.Components.KatRoleBadgeSpan katRoleSpan;
+    private final RectF katRoleBounds = new RectF();
+    private boolean katRolePressed;
+    private int lastKatRole = -1;
     int nameWidth;
     private float nameOffsetX;
     float nameX;
@@ -2079,6 +2095,25 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         return true;
+    }
+
+    private boolean checkKatRoleMotionEvent(MotionEvent event) {
+        if (katRoleSpan == null || adminLayout == null) {
+            katRolePressed = false;
+            return false;
+        }
+        final boolean inside = katRoleBounds.contains(getEventX(event), getEventY(event));
+        if (event.getAction() == MotionEvent.ACTION_DOWN) {
+            katRolePressed = inside;
+        } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+            if (event.getAction() == MotionEvent.ACTION_UP && katRolePressed && inside && delegate != null) {
+                delegate.didPressKatRole(this, katRoleSpan.role);
+            }
+            final boolean was = katRolePressed;
+            katRolePressed = false;
+            return was;
+        }
+        return katRolePressed;
     }
 
     private boolean checkAdminMotionEvent(MotionEvent event) {
@@ -4433,6 +4468,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!result) {
             result = checkQuickShareMotionEvent(event);
         }
+        if (!result) {
+            result = checkKatRoleMotionEvent(event);
+        }
         if(!result) {
             result = checkAdminMotionEvent(event);
         }
@@ -5711,6 +5749,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (lastSendState != currentMessageObject.messageOwner.send_state) {
             return true;
         }
+        if (lastKatRole >= 0 && currentUser != null && delegate != null && delegate.getKatRole(currentUser.id) != lastKatRole) {
+            return true;
+        }
         if (lastDeleteDate != currentMessageObject.messageOwner.destroyTime) {
             return true;
         }
@@ -6503,6 +6544,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             adminLayoutIsAdmin = adminLayoutIsOwner = adminLayoutIsTag = false;
             boostCounterBounds = null;
             boostCounterSpan = null;
+            katRoleSpan = null;
+            lastKatRole = -1;
             checkOnlyButtonPressed = false;
             replyTextLayout = null;
             AnimatedEmojiSpan.release(this, animatedEmojiReplyStack);
@@ -15299,6 +15342,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public void onSuccessDownload(String fileName) {
+        if (delegate != null && currentMessageObject != null && currentMessageObject.messageOwner != null && currentMessageObject.messageOwner.reply_markup == null
+            && org.telegram.ui.Components.KatSettingsBackup.backupDocument(currentMessageObject) != null) {
+            final ChatMessageCell cell = this;
+            AndroidUtilities.runOnUIThread(() -> delegate.katBackupDownloaded(cell));
+        }
         if (documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT && drawPkPass && !pkPassReady && currentMessageObject != null) {
             requestPkPass(currentMessageObject);
         }
@@ -16130,6 +16178,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     adminString.insert(0, pair.first);
                 } else {
                     adminString.append(pair.first);
+                }
+            }
+
+            // Kat: the role badge from @HeyKatAI, after the boosts (not with a right-to-left label)
+            katRoleSpan = null;
+            if (currentUser != null && delegate != null && !messageObject.isWelcomeMessage()) {
+                final int katRole = delegate.getKatRole(currentUser.id);
+                lastKatRole = katRole;
+                if (katRole != 0 && (adminString == null || !AndroidUtilities.isRTL(adminString))) {
+                    if (adminString == null) {
+                        adminString = new SpannableStringBuilder();
+                    }
+                    final CharSequence badge = org.telegram.ui.Components.KatRoleBadgeSpan.of(katRole);
+                    katRoleSpan = ((Spanned) badge).getSpans(0, badge.length(), org.telegram.ui.Components.KatRoleBadgeSpan.class)[0];
+                    adminString.append(badge);
                 }
             }
 
@@ -19738,8 +19801,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     ax2 = ax + lineWidth + (adminLayoutIsAdmin ? dp(6) : 0);
                 }
 
+                final float katWidth = katRoleSpan != null ? katRoleSpan.getWidth() : 0;
+                if (katRoleSpan != null) {
+                    katRoleBounds.set(ax + lineWidth - katWidth, ay - dp(4), ax + lineWidth + dp(4), ay + adminLayout.getHeight() + dp(4));
+                }
                 if (boostCounterSpan != null && boostCounterBounds != null) {
-                    final float bx = ax + lineWidth + dp(11) - dp(boostCounterSpan.isRtl ? 5f : 7.5f) - boostCounterSpan.getWidth();
+                    final float bx = ax + lineWidth + dp(11) - dp(boostCounterSpan.isRtl ? 5f : 7.5f) - boostCounterSpan.getWidth() - katWidth;
                     boostCounterBounds.set(bx, ay, bx + boostCounterSpan.getWidth(), ay + adminLayout.getHeight());
                     if (boostCounterSpan.margin) {
                         if (boostCounterSpan.isRtl) {
@@ -19770,6 +19837,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 if (adminLayoutIsAdmin) {
                     AndroidUtilities.rectTmp.set(-dp(6), -dp(1), ax2 - ax, dp(15));
+                    AndroidUtilities.rectTmp.right -= katWidth;
                     if (boostCounterSpan != null) {
                         if (boostCounterSpan.isRtl) {
                             AndroidUtilities.rectTmp.left += boostCounterSpan.getWidth();

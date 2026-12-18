@@ -5170,8 +5170,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     /** Kat: puts the username of its bot at the start of the text, to ask it without leaving the chat. */
     private void createKatBotButton() {
-        if (parentFragment == null || parentFragment.getChatMode() != ChatActivity.MODE_DEFAULT && parentFragment.getChatMode() != ChatActivity.MODE_SCHEDULED
-            || dialog_id == KatDefaultChats.BOT_ID || parentFragment.getDialogId() == KatDefaultChats.BOT_ID) {
+        if (parentFragment == null || parentFragment.getChatMode() != ChatActivity.MODE_DEFAULT && parentFragment.getChatMode() != ChatActivity.MODE_SCHEDULED) {
             return;
         }
         katBotButton = new ImageView(getContext()) {

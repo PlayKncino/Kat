@@ -2949,6 +2949,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     long[] storyDialogIds = intent.getLongArrayExtra("storyDialogIds");
                     int storyId = intent.getIntExtra("storyId", -1);
                     long userId = intent.getLongExtra("userId", 0);
+                    if (intent.getBooleanExtra("kat_keyboard", false)) {
+                        ChatActivity.katKeyboardFor = userId;   // (Kat: from the widget's field, the chat opens with the keyboard)
+                    }
                     int encId = intent.getIntExtra("encId", 0);
                     int widgetId = intent.getIntExtra("appWidgetId", 0);
                     long topicId = intent.getLongExtra("topicId", 0);

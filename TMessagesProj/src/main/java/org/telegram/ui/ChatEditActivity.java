@@ -166,6 +166,13 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
     private LinearLayout infoContainer;
     private KatGroupBotCell katBotSettingsCell;
     private ShadowSectionCell katBotSettingsSectionCell;
+    private org.telegram.ui.Cells.TextCheckCell katRoleBadgesCell;
+    private TextSettingsCell katProBadgeCell;
+    private final org.telegram.messenger.KatRoleBadges.Listener katRolesListener = id -> {
+        if (id == this.chatId) {
+            updateKatRoleBadgesCell(true);
+        }
+    };
     private LinearLayout balanceContainer;
     private TextCell membersCell;
     private TextCell memberRequestsCell;
@@ -434,9 +441,36 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         }));
     }
 
+    private static String katProBadgeName(int visibility) {
+        switch (visibility) {
+            case org.telegram.messenger.KatRoleBadges.PRO_STAFF: return getString(R.string.KatProBadgeStaff);
+            case org.telegram.messenger.KatRoleBadges.PRO_NONE: return getString(R.string.KatProBadgeNone);
+            default: return getString(R.string.KatProBadgeAll);
+        }
+    }
+
+    private void updateKatRoleBadgesCell(boolean animated) {
+        if (katRoleBadgesCell == null) {
+            return;
+        }
+        final boolean shown = KatGroupBotCell.isAvailable(currentChat) && org.telegram.messenger.KatRoleBadges.canEdit(currentAccount, chatId);
+        katRoleBadgesCell.setVisibility(shown ? View.VISIBLE : View.GONE);
+        // (Pro groups: who sees the Pro badge on its photo)
+        final boolean pro = shown && org.telegram.messenger.KatRoleBadges.isPro(currentAccount, chatId);
+        katRoleBadgesCell.setTextAndValueAndCheck(getString(R.string.KatGroupRoleBadges), getString(R.string.KatGroupRoleBadgesInfo), org.telegram.messenger.KatRoleBadges.isOn(currentAccount, chatId), true, pro);
+        if (katProBadgeCell != null) {
+            katProBadgeCell.setVisibility(pro ? View.VISIBLE : View.GONE);
+            katProBadgeCell.setTextAndValue(getString(R.string.KatGroupProBadge), katProBadgeName(org.telegram.messenger.KatRoleBadges.proVisibility(currentAccount, chatId)), false);
+        }
+        if (katBotSettingsCell != null) {
+            katBotSettingsCell.setNeedDivider(shown);
+        }
+    }
+
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        org.telegram.messenger.KatRoleBadges.removeListener(katRolesListener);
         if (imageUpdater != null) {
             imageUpdater.clear();
         }
@@ -1209,6 +1243,41 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             katBotSettingsCell = new KatGroupBotCell(context, this, chatId);
             ThemeBind.selectorBackground(katBotSettingsCell, Theme.getSelectorDrawable(false), null, ThemeBind.of(Theme.key_listSelector));
             linearLayout1.addView(katBotSettingsCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            // Kat: the role badges of this group, for those who can change its info (kept by the bot)
+            katRoleBadgesCell = new org.telegram.ui.Cells.TextCheckCell(context);
+            katRoleBadgesCell.setBackground(Theme.getSelectorDrawable(true));
+            katRoleBadgesCell.setVisibility(View.GONE);
+            katRoleBadgesCell.setOnClickListener(v -> {
+                final boolean on = !katRoleBadgesCell.isChecked();
+                katRoleBadgesCell.setChecked(on);
+                org.telegram.messenger.KatRoleBadges.setOn(currentAccount, currentChat, on);
+            });
+            linearLayout1.addView(katRoleBadgesCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            // Kat: who sees a Pro group's badge on its photo (everyone, only the staff, nobody)
+            katProBadgeCell = new TextSettingsCell(context);
+            katProBadgeCell.setBackground(Theme.getSelectorDrawable(true));
+            katProBadgeCell.setVisibility(View.GONE);
+            katProBadgeCell.setOnClickListener(v -> {
+                final int current = org.telegram.messenger.KatRoleBadges.proVisibility(currentAccount, chatId);
+                final CharSequence[] items = new CharSequence[3];
+                for (int i = 0; i < 3; i++) {
+                    items[i] = (i == current ? "✓ " : "") + katProBadgeName(i);
+                }
+                final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourceProvider);
+                builder.setTitle(getString(R.string.KatGroupProBadge));
+                builder.setMessage(getString(R.string.KatGroupProBadgeInfo));
+                builder.setItems(items, (dialog, which) -> {
+                    if (which != current) {
+                        org.telegram.messenger.KatRoleBadges.setProVisibility(currentAccount, currentChat, which);
+                        updateKatRoleBadgesCell(true);
+                    }
+                });
+                builder.setNegativeButton(getString(R.string.Cancel), null);
+                showDialog(builder.create());
+            });
+            linearLayout1.addView(katProBadgeCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            org.telegram.messenger.KatRoleBadges.addListener(katRolesListener);
+            org.telegram.messenger.KatRoleBadges.request(currentAccount, currentChat, true);
             katBotSettingsSectionCell = new ShadowSectionCell(context);
             linearLayout1.addView(katBotSettingsSectionCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
@@ -2347,6 +2416,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             final boolean shown = KatGroupBotCell.isAvailable(currentChat);
             katBotSettingsCell.setVisibility(shown ? View.VISIBLE : View.GONE);
             katBotSettingsSectionCell.setVisibility(shown ? View.VISIBLE : View.GONE);
+            updateKatRoleBadgesCell(false);
         }
 
         if (settingsSectionCell != null) {

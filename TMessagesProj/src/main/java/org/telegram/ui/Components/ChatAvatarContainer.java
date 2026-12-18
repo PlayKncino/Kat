@@ -236,6 +236,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 } else {
                     super.onDraw(canvas);
                 }
+                // Kat: a Pro group's badge, in the photo's top corner (@HeyKatAI says who sees it)
+                final TLRPC.Chat katChat = parentFragment != null && parentFragment.getChatMode() == 0 ? parentFragment.getCurrentChat() : null;
+                if (katChat != null && !ChatObject.isChannelAndNotMegaGroup(katChat) && org.telegram.messenger.KatRoleBadges.showsPro(currentAccount, katChat.id)) {
+                    final float r = dp(6.5f), border = dp(1.5f);
+                    final float cx = LocaleController.isRTL ? r + border : getMeasuredWidth() - r - border;
+                    KatProBadge.draw(canvas, cx, r + border, r, border, getThemedColor(Theme.key_actionBarDefault), 1f);
+                }
             }
 
             @Override

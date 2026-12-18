@@ -75,6 +75,7 @@ import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.KatDefaultChats;
+import org.telegram.ui.Components.KatStatusDot;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
@@ -5198,6 +5199,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.restore();
             }
             if (user != null && !MessagesController.isSupportUser(user) && !user.bot) {
+                // Kat: how recently they were online, when not online now (that one is Telegram's own dot)
+                final int katStatus = isForumCell() || storyParams.drawnLive ? KatStatusDot.NONE : KatStatusDot.shown(currentAccount, user);
+                if (katStatus != KatStatusDot.NONE && katStatus != KatStatusDot.ONLINE && !isOnline() && onlineProgress == 0) {
+                    final int katTop = (int) (storyParams.originalAvatarRect.bottom - dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 6 : 8));
+                    final int katLeft = LocaleController.isRTL
+                        ? (int) (storyParams.originalAvatarRect.left + dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 10 : 6))
+                        : (int) (storyParams.originalAvatarRect.right - dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 10 : 6));
+                    KatStatusDot.draw(canvas, katLeft, katTop, dp(5), katStatus, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), 1f, resourcesProvider);
+                }
                 boolean isOnline = isOnline();
                 wasDrawnOnline = isOnline;
                 if (isOnline || onlineProgress != 0) {
@@ -5232,6 +5242,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     }
                 }
             } else if (chat != null) {
+                // Kat: a Pro group's badge, in the photo's top corner (@HeyKatAI says who sees it; only what's known on the device)
+                if (!ChatObject.isChannelAndNotMegaGroup(chat) && rightFragmentOpenedProgress < 1f && org.telegram.messenger.KatRoleBadges.showsPro(currentAccount, chat.id)) {
+                    final boolean three = useForceThreeLines || SharedConfig.useThreeLinesLayout;
+                    final float r = dp(three ? 8 : 7), border = dp(2);
+                    final float cx = LocaleController.isRTL ? storyParams.originalAvatarRect.left + r : storyParams.originalAvatarRect.right - r;
+                    final float cy = storyParams.originalAvatarRect.top + r;
+                    final float checkFade = checkBox != null && checkBox.isChecked() ? 1f - checkBox.getProgress() : 1f;
+                    org.telegram.ui.Components.KatProBadge.draw(canvas, cx, cy, r, border, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), (1f - rightFragmentOpenedProgress) * checkFade);
+                }
                 hasCall = chat.call_active && chat.call_not_empty;
                 if ((hasCall || chatCallProgress != 0) && rightFragmentOpenedProgress < 1f) {
                     float checkProgress = checkBox != null && checkBox.isChecked() ? 1.0f - checkBox.getProgress() : 1.0f;

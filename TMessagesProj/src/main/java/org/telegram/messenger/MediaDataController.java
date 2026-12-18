@@ -5488,6 +5488,23 @@ public class MediaDataController extends BaseController {
         removeInline(dialogId, false);
     }
 
+    /** Kat: whether a bot is among the recent inline bots shown when typing "@". */
+    public boolean katIsRecentInlineBot(long dialogId) {
+        for (TLRPC.TL_topPeer peer : inlineBots) {
+            if (peer.peer.user_id == dialogId) return true;
+        }
+        for (TLRPC.TL_topPeer peer : guestBots) {
+            if (peer.peer.user_id == dialogId) return true;
+        }
+        return false;
+    }
+
+    /** Kat: takes a bot out of the recent inline bots (Telegram's own app has no way to). */
+    public void katRemoveRecentInlineBot(long dialogId) {
+        removeInline(dialogId, false);
+        removeInline(dialogId, true);
+    }
+
     private void removeInline(long dialogId, boolean guest) {
         final ArrayList<TLRPC.TL_topPeer> topPeers = guest ? guestBots : inlineBots;
         for (int a = 0; a < topPeers.size(); a++) {

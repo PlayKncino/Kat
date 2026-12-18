@@ -15,12 +15,18 @@ import java.util.stream.*;
  * Regenerates every Kat logo asset, replacing the Telegram ones in place.
  * Run from the repository root:  java Tools/KatBrand.java
  *
- * Tools/kat-logo.svg is the source artwork (paths and rects, filled white or blue). The default icon is the
- * artwork on white; single-colour assets and the alternative launcher icons use its silhouette.
+ * Tools/kat-logo.svg is the source artwork. It is used in three ways:
+ *   full   - white outline, dark blue face and morse code over the blue gradient: launcher icon (and the bot's photo)
+ *   free   - blue outline, without a background: splash, intro, QR codes
+ *   line   - one colour, outlines only, for buttons, notifications and the themed icon; without the morse code when tiny
  */
 public class KatBrand {
     static final Path RES = Paths.get("TMessagesProj/src/main/res");
-    static final String BLUE = "#55AAFF";
+    // Colours of the artwork, as in the SVG
+    static final int[] LINE = {0x4CC9FF, 0x2B8CFF, 0x2563F0}, FACE = {0x2160EA, 0x1238A8}, BACK = {0x5AD1FF, 0x2B8CFF, 0x1C4BE0};
+    static final int FLAT_LINE = 0x2B8CFF, FLAT_FACE = 0x1A4CC9, PUPIL = 0x1746C4;
+    static final float MID = 0.55f;
+    static final double FULL = 0.74;  // width of the logo in a round icon
 
     // launcher icon variant -> gradient (bottom, top)
     static final Map<String, Color[]> BG = Map.of(
@@ -34,39 +40,58 @@ public class KatBrand {
 
     // ---------- geometry ----------
 
-    static Area blue = new Area(), white = new Area();  // head and dashes; eyes
+    static Area outline, face, eyes, pupils = new Area();
     static List<Shape> dashes = new ArrayList<>();  // the morse code under the head
-    static Area solid;   // silhouette with the eyes cut out, for single-colour use
-    static Area head;    // the same without the dashes, for tiny sizes
+    static Area all;     // everything, only for its bounds
+    static Area line;    // outline, eyes with the pupils cut out and morse code: single-colour use
+    static Area small;   // thicker and without the morse code, for tiny sizes
+    static Area button;  // the same with the eyes outlined too, for the buttons that open the bot
+
+    static Area stroke(Shape s, double width) {
+        return new Area(new BasicStroke((float) width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND).createStrokedShape(s));
+    }
 
     static void load() throws IOException {
         String svg = Files.readString(Paths.get("Tools/kat-logo.svg"));
-        Set<String> whites = new HashSet<>();
-        Matcher css = Pattern.compile("\\.([\\w-]+)\\s*\\{\\s*fill:\\s*#f{3,6};").matcher(svg);
-        while (css.find()) whites.add(css.group(1));
-        Matcher m = Pattern.compile("<(path|rect)([^>]*)/>").matcher(svg);
+        Path2D head = parse(attr(tag(svg, "head"), "d"));
+        outline = stroke(head, Double.parseDouble(attr(tag(svg, "head"), "stroke-width")));
+        face = new Area(head);
+        face.subtract(outline);
+        eyes = new Area(parse(attr(tag(svg, "eyes"), "d")));
+        Matcher m = Pattern.compile("<ellipse([^>]*)/>").matcher(svg);
         while (m.find()) {
-            String a = m.group(2);
-            Area shape;
-            if (m.group(1).equals("path")) {
-                shape = new Area(parse(attr(a, "d")));
-                if (head == null) head = new Area(shape);
-            } else {
-                double r = Double.parseDouble(attr(a, "rx")) * 2;
-                shape = new Area(new RoundRectangle2D.Double(Double.parseDouble(attr(a, "x")), Double.parseDouble(attr(a, "y")),
-                        Double.parseDouble(attr(a, "width")), Double.parseDouble(attr(a, "height")), r, r));
-                dashes.add(shape);
-            }
-            (whites.contains(attr(a, "class")) ? white : blue).add(shape);
+            double cx = Double.parseDouble(attr(m.group(1), "cx")), cy = Double.parseDouble(attr(m.group(1), "cy"));
+            double rx = Double.parseDouble(attr(m.group(1), "rx")), ry = Double.parseDouble(attr(m.group(1), "ry"));
+            pupils.add(new Area(new Ellipse2D.Double(cx - rx, cy - ry, rx * 2, ry * 2)));
         }
-        if (head == null || white.isEmpty()) throw new IllegalStateException("Unexpected artwork");
-        head.subtract(white);
-        solid = new Area(blue);
-        solid.subtract(white);
+        double w = Double.parseDouble(attr(tag(svg, "morse"), "stroke-width"));
+        for (String d : attr(tag(svg, "morse"), "d").split("(?=M)")) {
+            Rectangle2D r = parse(d).getBounds2D();
+            dashes.add(new RoundRectangle2D.Double(r.getX() - w / 2, r.getY() - w / 2, r.getWidth() + w, w, w, w));
+        }
+        all = new Area(outline);
+        for (Shape s : dashes) all.add(new Area(s));
+        Area cut = new Area(eyes);
+        cut.subtract(pupils);
+        line = new Area(all);
+        line.add(cut);
+        small = stroke(head, 62);
+        cut = new Area(eyes);
+        for (double cx : new double[]{290, 488}) cut.subtract(new Area(new Ellipse2D.Double(cx - 20, 361 - 48, 40, 96)));
+        small.add(cut);
+        button = stroke(head, 58);
+        button.add(stroke(parse(attr(tag(svg, "eyes"), "d")), 38));
+        for (double cx : new double[]{272, 508}) button.add(new Area(new Ellipse2D.Double(cx - 17, 361 - 32, 34, 64)));
+    }
+
+    static String tag(String svg, String id) {
+        Matcher m = Pattern.compile("<path id=\"" + id + "\"[^>]*/>").matcher(svg);
+        if (!m.find()) throw new IllegalStateException("No " + id);
+        return m.group();
     }
 
     static String attr(String tag, String name) {
-        Matcher m = Pattern.compile("\\b" + name + "=\"([^\"]*)\"").matcher(tag);
+        Matcher m = Pattern.compile("\\s" + name + "=\"([^\"]*)\"").matcher(tag);
         if (!m.find()) throw new IllegalStateException("No " + name + " in " + tag);
         return m.group(1);
     }
@@ -110,7 +135,7 @@ public class KatBrand {
 
     /** Places a layer of the artwork so that the whole artwork is `width` wide and centred on (cx, cy). */
     static Shape layer(Shape s, double cx, double cy, double width) {
-        Rectangle2D b = blue.getBounds2D();
+        Rectangle2D b = all.getBounds2D();
         AffineTransform t = new AffineTransform();
         t.translate(cx, cy);
         t.scale(width / b.getWidth(), width / b.getWidth());
@@ -128,38 +153,88 @@ public class KatBrand {
         return t.createTransformedShape(s);
     }
 
-    /** The artwork in its own colours, optionally on a white disc. */
-    static Painter artwork(int s, double width, boolean disc) {
+    static Color[] colors(int[] c) { return Arrays.stream(c).mapToObj(Color::new).toArray(Color[]::new); }
+
+    /** Gradient along the diagonal (or down) of the bounds of a shape. */
+    static Paint gradient(Rectangle2D b, int[] c, boolean diagonal) {
+        return new LinearGradientPaint(new Point2D.Double(b.getMinX(), b.getMinY()), new Point2D.Double(diagonal ? b.getMaxX() : b.getMinX(), b.getMaxY()),
+                c.length == 3 ? new float[]{0, MID, 1} : new float[]{0, 1}, colors(c));
+    }
+
+    static void fill(Graphics2D g, Shape s, double size, double width, Paint p) {
+        g.setPaint(p);
+        g.fill(layer(s, size / 2, size / 2, width));
+    }
+
+    /** The full logo, on a disc, on a square or (for adaptive foregrounds) without its background. */
+    static Painter full(int s, double width, Shape back) {
         return g -> {
-            if (disc) {
-                g.setColor(Color.WHITE);
-                g.fill(new Ellipse2D.Double(0, 0, s, s));
+            if (back != null) {
+                g.setPaint(gradient(new Rectangle2D.Double(0, 0, s, s), BACK, true));
+                g.fill(back);
+                Area shine = new Area(gloss(0, 0, s));
+                shine.intersect(new Area(back));
+                g.setPaint(new Color(255, 255, 255, 31));
+                g.fill(shine);
             }
-            g.setColor(Color.decode(BLUE));
-            g.fill(layer(blue, s / 2.0, s / 2.0, width));
-            g.setColor(Color.WHITE);
-            g.fill(layer(white, s / 2.0, s / 2.0, width));
+            fill(g, face, s, width, gradient(layer(face, s / 2.0, s / 2.0, width).getBounds2D(), FACE, false));
+            fill(g, outline, s, width, Color.WHITE);
+            fill(g, eyes, s, width, Color.WHITE);
+            fill(g, pupils, s, width, new Color(PUPIL));
+            for (Shape d : dashes) fill(g, d, s, width, Color.WHITE);
         };
     }
 
-    static String artworkVector(int size, double width) {
-        return "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"" + size + "dp\"\n    android:height=\"" + size
-                + "dp\"\n    android:viewportWidth=\"" + size + "\"\n    android:viewportHeight=\"" + size + "\">\n"
-                + "    <path\n        android:fillColor=\"" + BLUE + "\"\n        android:pathData=\"" + pathData(layer(blue, size / 2.0, size / 2.0, width)) + "\" />\n"
-                + "    <path\n        android:fillColor=\"#FFFFFF\"\n        android:fillType=\"evenOdd\"\n        android:pathData=\"" + pathData(layer(white, size / 2.0, size / 2.0, width)) + "\" />\n</vector>\n";
+    static Shape disc(int s) { return new Ellipse2D.Double(0, 0, s, s); }
+
+    static Path2D gloss(double x, double y, double s) {
+        Path2D p = new Path2D.Double();
+        p.moveTo(x, y); p.lineTo(x + s, y); p.lineTo(x + s, y + s * 0.406);
+        p.quadTo(x + s / 2, y + s * 0.266, x, y + s / 2);
+        p.closePath();
+        return p;
     }
 
-    /** Splash screen: the artwork with the dots and dashes of the morse code lighting up in turn, over and over. */
+    static String hex(int rgb) { return String.format("#%06X", rgb); }
+
+    static String path(String attrs, String fill, Shape s) {
+        String d = "android:pathData=\"" + pathData(s) + "\" ";
+        return fill.startsWith("#") ? "    <path " + attrs + "android:fillType=\"evenOdd\" android:fillColor=\"" + fill + "\" " + d + "/>\n"
+                : "    <path " + attrs + "android:fillType=\"evenOdd\" " + d + ">\n        <aapt:attr name=\"android:fillColor\">\n" + fill + "        </aapt:attr>\n    </path>\n";
+    }
+
+    static String gradientXml(Rectangle2D b, int[] c, boolean diagonal) {
+        StringBuilder o = new StringBuilder("            <gradient android:type=\"linear\" android:startX=\"" + num(b.getMinX()) + "\" android:startY=\"" + num(b.getMinY())
+                + "\" android:endX=\"" + num(diagonal ? b.getMaxX() : b.getMinX()) + "\" android:endY=\"" + num(b.getMaxY()) + "\">\n");
+        for (int i = 0; i < c.length; i++) {
+            o.append("                <item android:offset=\"").append(c.length == 3 && i == 1 ? MID : i == 0 ? 0 : 1).append("\" android:color=\"").append(hex(c[i])).append("\" />\n");
+        }
+        return o.append("            </gradient>\n").toString();
+    }
+
+    static String vectorTag(int size) {
+        return "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    xmlns:aapt=\"http://schemas.android.com/aapt\"\n    android:width=\"" + size + "dp\"\n    android:height=\"" + size
+                + "dp\"\n    android:viewportWidth=\"" + size + "\"\n    android:viewportHeight=\"" + size + "\">\n";
+    }
+
+    /** The logo without a background; the marks of the morse code are named so that the splash can animate them. */
+    static String free(int size, double width, String marks) {
+        double c = size / 2.0;
+        String stroke = gradientXml(layer(all, c, c, width).getBounds2D(), LINE, true);
+        Shape f = layer(face, c, c, width);
+        StringBuilder o = new StringBuilder(vectorTag(size));
+        o.append(path("", gradientXml(f.getBounds2D(), FACE, false), f));
+        o.append(path("", stroke, layer(outline, c, c, width)));
+        o.append(path("", "#FFFFFF", layer(eyes, c, c, width)));
+        o.append(path("", hex(PUPIL), layer(pupils, c, c, width)));
+        for (int i = 0; i < dashes.size(); i++) o.append(path("android:name=\"mark" + i + "\" " + marks, stroke, layer(dashes.get(i), c, c, width)));
+        return o.append("</vector>\n").toString();
+    }
+
+    /** Splash screen: the dots and dashes of the morse code light up in turn, over and over. */
     static String splash(int size, double width) {
-        List<Shape> marks = new ArrayList<>(dashes);
-        marks.sort(Comparator.comparingDouble(s -> s.getBounds2D().getX()));
-        StringBuilder paths = new StringBuilder(), targets = new StringBuilder();
-        Area face = new Area(blue);
-        for (Shape s : marks) face.subtract(new Area(s));
-        paths.append(splashPath("cat", BLUE, "nonZero", pathData(layer(face, size / 2.0, size / 2.0, width)), ""));
-        paths.append(splashPath("eyes", "#FFFFFF", "evenOdd", pathData(layer(white, size / 2.0, size / 2.0, width)), ""));
-        for (int i = 0; i < marks.size(); i++) {
-            paths.append(splashPath("mark" + i, BLUE, "nonZero", pathData(layer(marks.get(i), size / 2.0, size / 2.0, width)), "                android:fillAlpha=\"0.25\"\n"));
+        StringBuilder targets = new StringBuilder();
+        for (int i = 0; i < dashes.size(); i++) {
             targets.append("    <target android:name=\"mark").append(i).append("\">\n        <aapt:attr name=\"android:animation\">\n")
                     .append("            <objectAnimator\n                android:duration=\"900\"\n                android:interpolator=\"@android:anim/linear_interpolator\"\n                android:repeatCount=\"infinite\"\n")
                     .append("                android:startOffset=\"").append(i * 80).append("\">\n                <propertyValuesHolder android:propertyName=\"fillAlpha\" android:valueType=\"floatType\">\n");
@@ -169,12 +244,7 @@ public class KatBrand {
             targets.append("                </propertyValuesHolder>\n            </objectAnimator>\n        </aapt:attr>\n    </target>\n");
         }
         return "<animated-vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    xmlns:aapt=\"http://schemas.android.com/aapt\">\n    <aapt:attr name=\"android:drawable\">\n"
-                + "        <vector\n            android:width=\"" + size + "dp\"\n            android:height=\"" + size + "dp\"\n            android:viewportWidth=\"" + size + "\"\n            android:viewportHeight=\"" + size + "\">\n"
-                + paths + "        </vector>\n    </aapt:attr>\n" + targets + "</animated-vector>\n";
-    }
-
-    static String splashPath(String name, String color, String fill, String path, String extra) {
-        return "            <path\n                android:name=\"" + name + "\"\n" + extra + "                android:fillColor=\"" + color + "\"\n                android:fillType=\"" + fill + "\"\n                android:pathData=\"" + path + "\" />\n";
+                + free(size, width, "android:fillAlpha=\"0.25\" ").replaceFirst(" xmlns:android=\"[^\"]*\"\\s+xmlns:aapt=\"[^\"]*\"", "") + "    </aapt:attr>\n" + targets + "</animated-vector>\n";
     }
 
     static String pathData(Shape s) {
@@ -187,6 +257,10 @@ public class KatBrand {
             for (int k = 0; k < n * 2; k++) o.append(k == 0 ? "" : k % 2 == 1 ? "," : " ").append(num(p[k]));
         }
         return o.toString();
+    }
+
+    static String svgPath(int color, Shape s) {
+        return "<path fill=\"" + hex(color) + "\" fill-rule=\"evenodd\" d=\"" + pathData(layer(s, 75, 75, 112)) + "\" />";
     }
 
     static String num(double v) {
@@ -215,7 +289,7 @@ public class KatBrand {
             g.setPaint(new GradientPaint(0, s, bg[0], 0, 0, bg[1]));
             g.fill(new Ellipse2D.Double(0, 0, s, s));
             g.setColor(Color.WHITE);
-            g.fill(place(solid, s / 2.0, s / 2.0, s * 0.76));
+            g.fill(place(line, s / 2.0, s / 2.0, s * FULL));
         };
     }
 
@@ -324,12 +398,15 @@ public class KatBrand {
                 + "\"ip\":0,\"op\":180,\"st\":0,\"bm\":0}";
     }
 
+    static String rgb(int c) { return num((c >> 16 & 255) / 255.0) + "," + num((c >> 8 & 255) / 255.0) + "," + num((c & 255) / 255.0) + ",1"; }
+
     static void lottie(String file, boolean artwork, double width) throws IOException {
-        String blueRgb = "0.333,0.667,1,1", whiteRgb = "1,1,1,1";
+        String whiteRgb = "1,1,1,1";
         String layers = artwork
-                ? layer(1, "Eyes", lottiePaths(layer(white, 0, 0, width)), whiteRgb, true) + "," + layer(2, "Cat", lottiePaths(layer(blue, 0, 0, width)), blueRgb, true)
-                        + "," + layer(3, "Disc", lottiePaths(new Ellipse2D.Double(-256, -256, 512, 512)), whiteRgb, false)
-                : layer(1, "Cat", lottiePaths(place(solid, 0, 0, width)), whiteRgb, true);
+                ? layer(1, "Pupils", lottiePaths(layer(pupils, 0, 0, width)), rgb(PUPIL), true) + "," + layer(2, "Eyes", lottiePaths(layer(eyes, 0, 0, width)), whiteRgb, true)
+                        + "," + layer(3, "Line", lottiePaths(layer(all, 0, 0, width)), rgb(FLAT_LINE), true) + "," + layer(4, "Face", lottiePaths(layer(face, 0, 0, width)), rgb(FLAT_FACE), true)
+                        + "," + layer(5, "Disc", lottiePaths(new Ellipse2D.Double(-256, -256, 512, 512)), whiteRgb, false)
+                : layer(1, "Cat", lottiePaths(place(line, 0, 0, width)), whiteRgb, true);
         text(RES.resolve("raw/" + file + ".json"), "{\"v\":\"5.5.7\",\"fr\":60,\"ip\":20,\"op\":74,\"w\":512,\"h\":512,\"nm\":\"kat\",\"ddd\":0,\"assets\":[],\"layers\":["
                 + layers + "]}");
     }
@@ -341,18 +418,23 @@ public class KatBrand {
 
         load();
 
-        // Default launcher icon: the artwork on white. Adaptive icons show the central 72 of 108dp.
-        text(RES.resolve("drawable/icon_background_sa.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                + "<shape xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <solid android:color=\"#FFFFFF\" />\n</shape>\n");
-        for (String suffix : new String[]{"", "_round"}) replace(RES, "ic_launcher" + suffix, s -> artwork(s[0], s[0] * 0.76, true));
-        replace(Paths.get("TMessagesProj_AppStandalone/src/main/res"), "ic_launcher_sa", s -> artwork(s[0], s[0] * 0.76, true));
+        // Default launcher icon. Adaptive icons show the central 72 of 108dp, so the gradient is drawn for those.
+        Rectangle2D shown = new Rectangle2D.Double(18, 18, 72, 72);
+        Area shine = new Area(gloss(18, 18, 72));
+        shine.add(new Area(new Rectangle2D.Double(0, 0, 108, 18)));
+        shine.add(new Area(new Rectangle2D.Double(0, 0, 18, 54)));
+        shine.add(new Area(new Rectangle2D.Double(90, 0, 18, 18 + 72 * 0.406)));
+        text(RES.resolve("drawable/icon_background_sa.xml"), vectorTag(108) + path("", gradientXml(shown, BACK, true), new Rectangle2D.Double(0, 0, 108, 108))
+                + path("", "#1FFFFFFF", shine) + "</vector>\n");
+        for (String suffix : new String[]{"", "_round"}) replace(RES, "ic_launcher" + suffix, s -> full(s[0], s[0] * FULL, disc(s[0])));
+        replace(Paths.get("TMessagesProj_AppStandalone/src/main/res"), "ic_launcher_sa", s -> full(s[0], s[0] * FULL, disc(s[0])));
         for (String suffix : new String[]{"", "_round", "_sa"}) {
             // Nox and Aqua have no foreground of their own upstream
             for (String v : new String[]{"2_", "4_"}) for (String dpi : new String[]{"mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"}) {
                 Files.copy(RES.resolve("mipmap-" + dpi + "/icon_3_foreground" + suffix + ".png"),
                         RES.resolve("mipmap-" + dpi + "/icon_" + v + "foreground" + suffix + ".png"), StandardCopyOption.REPLACE_EXISTING);
             }
-            replace(RES, "icon_foreground" + suffix, s -> artwork(s[0], s[0] * 0.76 * 72 / 108, false));
+            replace(RES, "icon_foreground" + suffix, s -> full(s[0], s[0] * FULL * 72 / 108, null));
         }
 
         // Alternative icons: white mark over a gradient
@@ -360,7 +442,7 @@ public class KatBrand {
             for (String suffix : new String[]{"", "_round"}) replace(RES, "icon_" + v + "launcher" + suffix, s -> badge(s[0], v));
             replace(Paths.get("TMessagesProj_AppStandalone/src/main/res"), "icon_" + v + "launcher_sa", s -> badge(s[0], v));
             for (String suffix : new String[]{"", "_round", "_sa"}) {
-                replace(RES, "icon_" + v + "foreground" + suffix, s -> white(s, solid, 0.76 * 72 / 108));
+                replace(RES, "icon_" + v + "foreground" + suffix, s -> white(s, line, FULL * 72 / 108));
             }
             Path gradient = RES.resolve("drawable/icon_" + v + "background_sa.xml");
             if (Files.exists(gradient)) {
@@ -370,15 +452,15 @@ public class KatBrand {
                         bg[0].getRGB() & 0xFFFFFF, bg[1].getRGB() & 0xFFFFFF));
             }
         }
-        text(RES.resolve("drawable/icon_plane.xml"), vector("108dp", "108dp", 108, 108, "#FFFFFF", pathData(place(solid, 54, 54, 54))));
+        text(RES.resolve("drawable/icon_plane.xml"), vector("108dp", "108dp", 108, 108, "#FFFFFF", pathData(place(line, 54, 54, 72 * FULL))));
 
         // In-app logos
-        for (String n : new String[]{"ic_launcher_dr", "logo_middle"}) replace(RES, n, s -> artwork(s[0], s[0] * 0.76, true));
-        for (String n : new String[]{"notification", "menu_invit_telegram"}) replace(RES, n, s -> white(s, head, 0.92));
+        for (String n : new String[]{"ic_launcher_dr", "logo_middle"}) replace(RES, n, s -> full(s[0], s[0] * FULL, disc(s[0])));
+        for (String n : new String[]{"notification", "menu_invit_telegram"}) replace(RES, n, s -> white(s, small, 0.96));
         replace(RES, "intro_tg_plane", s -> g -> { });  // the intro draws kat_logo in place of disc and plane
-        text(RES.resolve("drawable/kat_logo.xml"), artworkVector(150, 116));
+        text(RES.resolve("drawable/kat_logo.xml"), free(150, 116, ""));
         text(RES.resolve("drawable/tg_splash_320.xml"), splash(320, 170));
-        text(RES.resolve("drawable/kat_bot.xml"), vector("24dp", "24dp", 24, 24, "#FFFFFF", pathData(place(head, 12, 12, 21))));
+        text(RES.resolve("drawable/kat_bot.xml"), vector("24dp", "24dp", 24, 24, "#FFFFFF", pathData(place(button, 12, 12, 21))));
 
         // Wordmarks: the intro one is drawn centred in a fixed frame, the chat list one is left aligned
         Shape w = word("Kat", 38, 47);
@@ -392,7 +474,6 @@ public class KatBrand {
         lottie("qr_code_logo", true, 380);
         lottie("plane_logo_plain", false, 440);
         text(RES.resolve("raw/qr_logo.svg"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?><svg width=\"150px\" height=\"150px\" viewBox=\"0 0 150 150\" version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\">"
-                + "<circle fill=\"#FFFFFF\" cx=\"75\" cy=\"75\" r=\"75\" /><path fill=\"" + BLUE + "\" d=\"" + pathData(layer(blue, 75, 75, 112))
-                + "\" /><path fill=\"#FFFFFF\" fill-rule=\"evenodd\" d=\"" + pathData(layer(white, 75, 75, 112)) + "\" /></svg>");
+                + "<circle fill=\"#FFFFFF\" cx=\"75\" cy=\"75\" r=\"75\" />" + svgPath(FLAT_FACE, face) + svgPath(FLAT_LINE, all) + svgPath(0xFFFFFF, eyes) + svgPath(PUPIL, pupils) + "</svg>");
     }
 }

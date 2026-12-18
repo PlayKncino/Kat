@@ -80,6 +80,8 @@ public class VideoEditedInfo {
     public ArrayList<Part> collageParts;
 
     public boolean isSticker;
+    /** Kat: the file is already an encoded video sticker (webm), to upload as it is. */
+    public boolean katEncodedWebm;
 
     public Bitmap thumb;
     public boolean notReadyYet;

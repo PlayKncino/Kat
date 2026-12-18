@@ -57,6 +57,15 @@ public class WebmEncoder {
     );
     public static native void stop(long ptr);
 
+    /** Kat: the encoder without the photo-sticker frame drawer, to encode frames of its own (ARGB_8888, W×H). */
+    public static long katCreate(String outputPath, int width, int height, int fps, long bitrate) {
+        return createEncoder(outputPath, width, height, fps, bitrate);
+    }
+
+    public static boolean katWrite(long ptr, ByteBuffer argbPixels, int width, int height) {
+        return writeFrame(ptr, argbPixels, width, height);
+    }
+
 
     public static boolean convert(MediaCodecVideoConvertor.ConvertVideoParams params, int triesLeft) {
         final int W = params.resultWidth;

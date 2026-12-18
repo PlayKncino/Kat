@@ -1713,6 +1713,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (afterSignup) {
             MessagesController.getInstance(currentAccount).putDialogsEndReachedAfterRegistration();
         }
+        // Kat: @HeyKatAI welcomes them (first time or again) once the chat list shows
+        org.telegram.messenger.KatWelcome.onLogin(currentAccount, res.user.id, afterSignup);
         MediaDataController.getInstance(currentAccount).loadStickersByEmojiOrName(AndroidUtilities.STICKERS_PLACEHOLDER_PACK_NAME, false, true);
 
         needFinishActivity(afterSignup, res.setup_password_required, res.otherwise_relogin_days);

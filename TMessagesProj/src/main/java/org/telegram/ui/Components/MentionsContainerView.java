@@ -213,12 +213,14 @@ public class MentionsContainerView extends FrameLayout implements NotificationCe
                 if (getNeededLayoutManager() != getCurrentLayoutManager() && canOpen()) {
                     if (adapter.getLastItemCount() > 0) {
                         switchLayoutManagerOnEnd = true;
+                        katShowOnEnd = show;
                         updateVisibility(false);
                         return;
                     } else {
                         listView.setLayoutManager(getNeededLayoutManager());
                     }
                 }
+                switchLayoutManagerOnEnd = false; // Kat: from a change that is no longer needed
                 if (show && !canOpen()) {
                     show = false;
                 }
@@ -460,6 +462,13 @@ public class MentionsContainerView extends FrameLayout implements NotificationCe
     private boolean listViewHiding = false;
     private float hideT = 0;
     private boolean switchLayoutManagerOnEnd = false;
+    private boolean katShowOnEnd;
+
+    /** Kat: after switching between list and grid it always opened again, even if it had been asked to close. */
+    private boolean katShowsOnEnd() {
+        return katShowOnEnd && canOpen() && adapter.getItemCountInternal() > 0;
+    }
+
     private int scrollRangeUpdateTries;
 
     private void updateListViewTranslation(boolean forceZeroHeight, boolean animated) {
@@ -505,7 +514,10 @@ public class MentionsContainerView extends FrameLayout implements NotificationCe
                 if (switchLayoutManagerOnEnd && forceZeroHeight) {
                     switchLayoutManagerOnEnd = false;
                     listView.setLayoutManager(getNeededLayoutManager());
-                    updateVisibility(shown = true);
+                    if (katShowsOnEnd()) {
+                        updateVisibility(shown = true);
+                        updateVisibility = null; // Kat: it was hidden again right after showing it
+                    }
                 }
             } else {
                 listViewTranslationAnimator =
@@ -528,7 +540,9 @@ public class MentionsContainerView extends FrameLayout implements NotificationCe
                             if (switchLayoutManagerOnEnd && forceZeroHeight) {
                                 switchLayoutManagerOnEnd = false;
                                 listView.setLayoutManager(getNeededLayoutManager());
-                                updateVisibility(shown = true);
+                                if (katShowsOnEnd()) {
+                                    updateVisibility(shown = true);
+                                }
                             }
                         }
                     });
@@ -545,6 +559,9 @@ public class MentionsContainerView extends FrameLayout implements NotificationCe
                 updateVisibility = View.GONE;
 //                adapter.clear(true);
             }
+        }
+        if (updateVisibility == null && !forceZeroHeight && shown && canOpen()) {
+            updateVisibility = View.VISIBLE; // Kat: never open and invisible
         }
         if (updateVisibility != null && getVisibility() != updateVisibility) {
             setVisibility(updateVisibility);

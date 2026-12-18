@@ -583,9 +583,15 @@ public class StickerMakerView extends FrameLayout implements NotificationCenter.
         bordersAnimator.start();
     }
 
+    /** Kat: only uploads a ready sticker and shows its progress; it draws nothing else and leaves once done. */
+    public boolean katHelperOnly;
+
     float tx, ty;
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (katHelperOnly) {
+            return loadingToast != null && super.dispatchTouchEvent(ev);
+        }
         tx = ev.getX();
         ty = ev.getY();
         if (objects != null && bordersAnimator != null) {
@@ -779,6 +785,9 @@ public class StickerMakerView extends FrameLayout implements NotificationCenter.
     @Override
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
+        if (katHelperOnly) {
+            return;
+        }
         canvas.drawPath(screenPath, bgPaint);
         canvas.drawPath(dashPath, dashPaint);
     }
@@ -1371,7 +1380,7 @@ public class StickerMakerView extends FrameLayout implements NotificationCenter.
                 stickerUploader.mediaDocument.flags |= 1;
                 stickerUploader.mediaDocument.document = uploadedSticker;
                 afterUploadingMedia();
-            } else if (videoEditedInfo != null) {
+            } else if (videoEditedInfo != null && !videoEditedInfo.katEncodedWebm) {
                 TLRPC.TL_message message = new TLRPC.TL_message();
                 message.id = 1;
                 stickerUploader.finalPath = message.attachPath = StoryEntry.makeCacheFile(UserConfig.selectedAccount, "webm").getAbsolutePath();
@@ -1416,6 +1425,13 @@ public class StickerMakerView extends FrameLayout implements NotificationCenter.
         if (loadingToast != null) {
             loadingToast.hide();
             loadingToast = null;
+        }
+        if (katHelperOnly) {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (loadingToast == null && getParent() instanceof ViewGroup) {
+                    ((ViewGroup) getParent()).removeView(this);
+                }
+            }, 1000);
         }
     }
 

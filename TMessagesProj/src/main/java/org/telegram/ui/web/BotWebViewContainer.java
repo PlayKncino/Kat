@@ -1057,6 +1057,15 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
     }
 
     public void loadUrl(int currentAccount, String url, boolean sameOrigin) {
+        // Kat: tells @HeyKatAI's Mini App that this is the Google Play version, so it hides its store
+        if (bot && url != null && ApplicationLoader.isPlayStoreBuild() && botUser != null && botUser.id == KatDefaultChats.BOT_ID) {
+            loadUrlNow(currentAccount, url + (url.contains("#") ? "&" : "#") + "katPlay=1", sameOrigin);
+        } else {
+            loadUrlNow(currentAccount, url, sameOrigin);
+        }
+    }
+
+    private void loadUrlNow(int currentAccount, String url, boolean sameOrigin) {
         this.currentAccount = currentAccount;
         if (bot) {
             documentGeneration++;

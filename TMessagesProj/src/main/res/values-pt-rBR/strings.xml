@@ -1344,6 +1344,8 @@
     <string name="KatToolsApp">Abrir o Mini App</string>
     <string name="KatToolsGroupSettings">Configurações do grupo</string>
     <string name="KatToolsSettings">Configurações</string>
+    <string name="KatPlayNoPurchaseTitle">Indisponível nesta versão</string>
+    <string name="KatPlayNoPurchase">As compras do @HeyKatAI não estão disponíveis na versão do Google Play do Kat Messenger.</string>
     <string name="KatModKick">Expulsar</string>
     <string name="KatModKickInfo">Expulsar **%1$s**? Essa pessoa pode entrar no grupo de novo.</string>
     <string name="KatModMute">Silenciar</string>

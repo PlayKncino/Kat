@@ -1338,6 +1338,8 @@
     <string name="KatToolsApp">فتح التطبيق المصغّر</string>
     <string name="KatToolsGroupSettings">إعدادات المجموعة</string>
     <string name="KatToolsSettings">الإعدادات</string>
+    <string name="KatPlayNoPurchaseTitle">غير متاح في هذا الإصدار</string>
+    <string name="KatPlayNoPurchase">المشتريات من @HeyKatAI غير متاحة في إصدار Google Play من Kat Messenger.</string>
     <string name="KatModKick">طرد</string>
     <string name="KatModKickInfo">طرد **%1$s**؟ يمكنه الانضمام إلى المجموعة من جديد.</string>
     <string name="KatModMute">كتم</string>

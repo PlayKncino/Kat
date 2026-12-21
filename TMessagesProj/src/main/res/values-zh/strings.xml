@@ -101,6 +101,8 @@
     <string name="KatToolsApp">打开小程序</string>
     <string name="KatToolsGroupSettings">群组设置</string>
     <string name="KatToolsSettings">设置</string>
+    <string name="KatPlayNoPurchaseTitle">此版本不可用</string>
+    <string name="KatPlayNoPurchase">Google Play 版 Kat Messenger 不支持在 @HeyKatAI 购买。</string>
     <string name="KatModKick">踢出</string>
     <string name="KatModKickInfo">踢出 **%1$s**？对方可以重新加入群组。</string>
     <string name="KatModMute">禁言</string>

@@ -138,6 +138,15 @@ public class ApplicationLoader extends Application {
         return applicationLoaderInstance.isBeta();
     }
 
+    // Kat: the Google Play bundle (it can't sell Premium, Stars or @HeyKatAI's goods: Play wants its own billing for that)
+    public static boolean isPlayStoreBuild() {
+        return applicationLoaderInstance != null && applicationLoaderInstance.isPlayStore();
+    }
+
+    protected boolean isPlayStore() {
+        return false;
+    }
+
     public static boolean isAndroidTestEnvironment() {
         return applicationLoaderInstance.isAndroidTestEnv();
     }

@@ -31,6 +31,11 @@ El AAB de Google Play usa además `TMessagesProj/config/bundle/AndroidManifest.x
 y «hacer llamadas» (Play solo los permite a apps de teléfono; sirven para entrar con una llamada perdida). Su clave de
 subida es la misma de los APK (`kat-release.keystore`).
 
+La versión de Play no vende nada (Play exige su propio cobro y no deja mandar a pagar por fuera):
+`ApplicationLoader.isPlayStoreBuild()` (`BuildConfig.BUNDLE`) bloquea la compra de Premium y Stars como en los países
+donde Telegram las bloquea, y `StarsController.openPaymentForm` rechaza los pagos a @HeyKatAI. A la Mini App de
+@HeyKatAI se le añade `#…&katPlay=1` y ahí `static/app.js` del bot esconde la tienda de compras.
+
 ## Versión
 
 La de Telegram más un número de Kat: `13.4.6.0`. Está en `gradle.properties`: `KAT_VERSION` (de 0 a 99) se queda en 0 hasta que la

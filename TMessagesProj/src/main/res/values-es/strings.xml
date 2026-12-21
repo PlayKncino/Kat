@@ -208,6 +208,8 @@
     <string name="KatToolsApp">Abrir la Mini App</string>
     <string name="KatToolsGroupSettings">Ajustes del grupo</string>
     <string name="KatToolsSettings">Ajustes</string>
+    <string name="KatPlayNoPurchaseTitle">No disponible en esta versión</string>
+    <string name="KatPlayNoPurchase">Las compras de @HeyKatAI no están disponibles en la versión de Google Play de Kat Messenger.</string>
     <string name="KatStickerNewPack">Nuevo pack</string>
     <string name="KatStickerAddedToPack">Sticker agregado a **%1$s**</string>
     <string name="KatStickerPackOpen">Ver</string>

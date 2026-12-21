@@ -358,6 +358,8 @@
     <string name="KatToolsApp">Открыть мини-приложение</string>
     <string name="KatToolsGroupSettings">Настройки группы</string>
     <string name="KatToolsSettings">Настройки</string>
+    <string name="KatPlayNoPurchaseTitle">Недоступно в этой версии</string>
+    <string name="KatPlayNoPurchase">Покупки у @HeyKatAI недоступны в версии Kat Messenger из Google Play.</string>
     <string name="KatModKick">Кик</string>
     <string name="KatModKickInfo">Исключить **%1$s**? Можно будет снова вступить в группу.</string>
     <string name="KatModMute">Мут</string>

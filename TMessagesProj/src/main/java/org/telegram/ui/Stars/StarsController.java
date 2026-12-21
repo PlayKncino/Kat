@@ -1286,6 +1286,22 @@ public class StarsController {
 
         if (context == null) return;
 
+        // Kat: the Google Play version doesn't sell @HeyKatAI's goods (Play wants its own billing for them)
+        if (ApplicationLoader.isPlayStoreBuild() && form.bot_id == org.telegram.messenger.KatDefaultChats.BOT_ID) {
+            new AlertDialog.Builder(context, resourcesProvider)
+                .setTitle(getString(R.string.KatPlayNoPurchaseTitle))
+                .setMessage(getString(R.string.KatPlayNoPurchase))
+                .setPositiveButton(getString(R.string.OK), null)
+                .show();
+            if (whenShown != null) {
+                whenShown.run();
+            }
+            if (whenAllDone != null) {
+                whenAllDone.run("cancelled");
+            }
+            return;
+        }
+
         if (!balanceAvailable()) {
             getBalance(() -> {
                 if (!balanceAvailable()) {

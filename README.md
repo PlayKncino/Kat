@@ -6,6 +6,7 @@ supported by Telegram.
 
 - What Kat adds, how to build it and how to update it: [KAT.md](KAT.md) (in Spanish)
 - License: GNU GPL v. 2 or later, like the original; see [LICENSE](LICENSE)
+- Privacy policy: [PRIVACY.md](PRIVACY.md) (in Spanish)
 
 The original README of Telegram for Android follows.
 

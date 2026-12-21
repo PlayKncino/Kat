@@ -100,7 +100,7 @@ android {
             shrinkResources true
             multiDexEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
-            ndk.debugSymbolLevel = 'FULL'
+            ndk.debugSymbolLevel = 'SYMBOL_TABLE'   // (enough for Play's crash reports; FULL made the bundle ~400 MB)
         }
     }
 
@@ -115,6 +115,9 @@ android {
     sourceSets.release {
         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest.xml'
     }
+
+    // (the Google Play bundle: without the permissions Play doesn't allow)
+    sourceSets.maybeCreate('bundleAfatRelease').manifest.srcFile '../TMessagesProj/config/bundle/AndroidManifest.xml'
 
     flavorDimensions = ["minApi"]
 

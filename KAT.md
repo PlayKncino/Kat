@@ -27,6 +27,10 @@ Necesita Android Studio, SDK 36, NDK 27.2.12479018 y CMake 3.22.1.
     gradlew :TMessagesProj_App:assembleAfatRelease -PkatAbis=arm64-v8a -Pandroid.injected.build.abi=arm64-v8a -Pandroid.injected.testOnly=false    (solo móviles actuales, más rápido)
     gradlew :TMessagesProj_App:bundleBundleAfatRelease  (AAB para Google Play)
 
+El AAB de Google Play usa además `TMessagesProj/config/bundle/AndroidManifest.xml`, que quita «leer el registro de llamadas»
+y «hacer llamadas» (Play solo los permite a apps de teléfono; sirven para entrar con una llamada perdida). Su clave de
+subida es la misma de los APK (`kat-release.keystore`).
+
 ## Versión
 
 La de Telegram más un número de Kat: `13.4.6.0`. Está en `gradle.properties`: `KAT_VERSION` (de 0 a 99) se queda en 0 hasta que la

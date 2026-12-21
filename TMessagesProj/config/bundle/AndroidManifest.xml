@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kat: only for the Google Play bundle (bundleAfatRelease). Play allows reading the call log and making calls
+     only to phone apps; the APK uses them to sign in with a missed call (AndroidManifest_SDK23.xml), Play doesn't. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
+    <uses-permission android:name="android.permission.CALL_PHONE" tools:node="remove" />
+
+</manifest>

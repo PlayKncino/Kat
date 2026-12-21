@@ -9,11 +9,13 @@ import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 
 /**
  * Kat: the roles @HeyKatAI gives in a group (creator, co-founder, admin, moderator, free member), shown as a badge next
  * to the names. Asked with a hidden inline query to the bot, "kat:roles <chat id>": Telegram tells the bot who asks,
- * and the bot answers only to members of that group, and only if the group's admins left the badges on.
+ * and the bot answers only to members of that group, and only if the group's admins left the badges on. In a group
+ * without the bot, only the creator's and the admins', which Telegram itself tells (telegramRole).
  */
 public class KatRoleBadges {
 
@@ -32,12 +34,21 @@ public class KatRoleBadges {
         void onRolesChanged(long chatId);
     }
 
+    /** Who may use the message counts of others, as the group's admins chose. The staff always may. */
+    public static final int COUNTS_ALL = 0, COUNTS_FREE = 1, COUNTS_STAFF = 2;
+    private static final String DEFAULT_COUNT_RULES = "001";
+
     private static class Entry {
+        String top = "11", topRules = "00";         // this user: sees the top, sends it; who does (for those who can edit)
+        String counts = "111";                      // this user: sees others' counts, shares them in the group, shares their own there
+        String countRules = DEFAULT_COUNT_RULES;    // (for those who can edit) who sees, who shares, whether one shares their own
         boolean on;
         boolean canEdit;
         boolean pro;        // this user sees the group's Pro badge
         boolean isPro;      // (only told to those who can edit) the group is Pro
         int proVisibility;  // (idem) who sees it: PRO_ALL, PRO_STAFF, PRO_NONE
+        boolean bot;        // the bot is in the group and knows this user is too
+        final HashSet<String> sanctions = new HashSet<>();   // what this user may do with its commands: ban, kick, mute, warn, del
         final HashMap<Long, Integer> roles = new HashMap<>();
         long fetchedAt;
         boolean loading;
@@ -120,16 +131,143 @@ public class KatRoleBadges {
             return NONE;
         }
         final Entry e = entry(account, chat, false);
-        if (e == null || !e.on) {
+        if (e == null || e.loading && !e.known) {
+            return NONE;
+        }
+        if (!e.bot) {
+            return telegramRole(account, chat.id, userId);
+        }
+        if (!e.on) {
             return NONE;
         }
         final Integer role = e.roles.get(userId);
         return role == null ? NONE : role;
     }
 
+    /** CREATOR or ADMIN as Telegram says (the admins the app loads when a group is opened), without the bots nor the anonymous. */
+    private static int telegramRole(int account, long chatId, long userId) {
+        final MessagesController controller = MessagesController.getInstance(account);
+        final TLRPC.User user = controller.getUser(userId);
+        if (user != null && user.bot) {
+            return NONE;
+        }
+        final TLRPC.ChannelParticipant participant = controller.getAdminInChannel(userId, chatId);
+        if (participant != null) {
+            if (participant.admin_rights != null && participant.admin_rights.anonymous) {
+                return NONE;
+            }
+            return participant instanceof TLRPC.TL_channelParticipantCreator ? CREATOR : participant instanceof TLRPC.TL_channelParticipantAdmin ? ADMIN : NONE;
+        }
+        if (controller.isChannelAdminsLoaded(chatId)) {
+            return NONE;
+        }
+        final TLRPC.ChatFull full = controller.getChatFull(chatId);   // (a basic group)
+        if (full != null && full.participants != null) {
+            for (TLRPC.ChatParticipant p : full.participants.participants) {
+                if (p.user_id == userId) {
+                    return p instanceof TLRPC.TL_chatParticipantCreator ? CREATOR : p instanceof TLRPC.TL_chatParticipantAdmin ? ADMIN : NONE;
+                }
+            }
+        }
+        return NONE;
+    }
+
+    /** A group's admins were loaded (UI thread): its badges may be others. */
+    static void onAdminsLoaded(long chatId) {
+        for (Listener listener : new ArrayList<>(listeners)) {
+            listener.onRolesChanged(chatId);
+        }
+    }
+
+    /** Whether the bot is in a group, asking it when that isn't known or is old (UI thread). */
+    public static boolean hasBot(int account, TLRPC.Chat chat) {
+        final Entry e = entry(account, chat, false);
+        return e != null && e.bot;
+    }
+
+    /** Whether the user may use a moderation command of the bot: "ban", "kick", "mute", "warn", or "del" to delete. */
+    public static boolean canSanction(int account, long chatId, String action) {
+        final Entry e = of(account).get(chatId);
+        return e != null && e.sanctions.contains(action);
+    }
+
+    /** The role of a user as far as it is known, whether or not the badges are shown. */
+    public static int knownRole(int account, long chatId, long userId) {
+        final Entry e = of(account).get(chatId);
+        final Integer role = e == null ? null : e.roles.get(userId);
+        return role == null ? NONE : role;
+    }
+
     /** Asks the bot again if what is known is old, or always with `force`. */
     public static void request(int account, TLRPC.Chat chat, boolean force) {
         entry(account, chat, force);
+    }
+
+    private static boolean mayCount(int account, TLRPC.Chat chat, int index) {
+        return ChatObject.hasAdminRights(chat) || load(account, chat.id).counts.charAt(index) == '1';
+    }
+
+    public static boolean canSeeCounts(int account, TLRPC.Chat chat) {
+        return mayCount(account, chat, 0);
+    }
+
+    public static boolean canShareCounts(int account, TLRPC.Chat chat, boolean own) {
+        return mayCount(account, chat, own ? 2 : 1);
+    }
+
+    /** The top of the group (KatGroupTop), as its admins decided. */
+    public static boolean canSeeTop(int account, TLRPC.Chat chat) {
+        return ChatObject.hasAdminRights(chat) || load(account, chat.id).top.charAt(0) == '1';
+    }
+
+    public static boolean canSendTop(int account, TLRPC.Chat chat) {
+        return ChatObject.hasAdminRights(chat) || load(account, chat.id).top.charAt(1) == '1';
+    }
+
+    public static int whoSeesTop(int account, long chatId) {
+        return load(account, chatId).topRules.charAt(0) - '0';
+    }
+
+    public static int whoSendsTop(int account, long chatId) {
+        return load(account, chatId).topRules.charAt(1) - '0';
+    }
+
+    public static void setTopRules(int account, TLRPC.Chat chat, int whoSees, int whoSends) {
+        if (chat == null) {
+            return;
+        }
+        final Entry e = load(account, chat.id);
+        e.topRules = "" + whoSees + whoSends;
+        send(account, chat, "kat:tops " + botChatId(chat) + " " + e.topRules, e);
+    }
+
+    /** Asked to the bot and not answered yet: what this user may do isn't known. */
+    public static boolean isAsking(int account, TLRPC.Chat chat) {
+        final Entry e = entry(account, chat, false);
+        return e != null && e.loading && !e.known;
+    }
+
+    /** For those who can edit: COUNTS_ALL, COUNTS_FREE or COUNTS_STAFF. */
+    public static int whoSeesCounts(int account, long chatId) {
+        return load(account, chatId).countRules.charAt(0) - '0';
+    }
+
+    public static int whoSharesCounts(int account, long chatId) {
+        return load(account, chatId).countRules.charAt(1) - '0';
+    }
+
+    public static boolean isOwnCountShared(int account, long chatId) {
+        return load(account, chatId).countRules.charAt(2) == '1';
+    }
+
+    /** Changes them for everyone (the bot checks the right to change the group's info). */
+    public static void setCountRules(int account, TLRPC.Chat chat, int whoSees, int whoShares, boolean own) {
+        if (chat == null) {
+            return;
+        }
+        final Entry e = load(account, chat.id);
+        e.countRules = "" + whoSees + whoShares + (own ? 1 : 0);
+        send(account, chat, "kat:counts " + botChatId(chat) + " " + e.countRules, e);
     }
 
     private static Entry entry(int account, TLRPC.Chat chat, boolean force) {
@@ -174,11 +312,15 @@ public class KatRoleBadges {
     }
 
     /** The group's id as the Bot API writes it. */
-    private static String botChatId(TLRPC.Chat chat) {
+    static String botChatId(TLRPC.Chat chat) {
         return ChatObject.isChannel(chat) ? "-100" + chat.id : "-" + chat.id;
     }
 
     private static void send(int account, TLRPC.Chat chat, String query, Entry e) {
+        if (KatBotAccount.is(account)) {
+            failed(e);
+            return;
+        }
         e.loading = true;
         final MessagesController controller = MessagesController.getInstance(account);
         final TLRPC.User bot = controller.getUser(KatDefaultChats.BOT_ID);
@@ -232,16 +374,22 @@ public class KatRoleBadges {
         return ApplicationLoader.applicationContext.getSharedPreferences("kat_role_badges", android.content.Context.MODE_PRIVATE);
     }
 
-    /** {"on":1,"edit":1,"pro":1,"isPro":1,"pv":0,"c":[id],"f":[ids],"a":[ids],"m":[ids],"r":[ids]} */
+    /** {"on":1,"edit":1,"s":["ban","kick","mute","warn","del"],"pro":1,"isPro":1,"pv":0,"n":"111","nr":"001","tn":"11","tnr":"00","c":[id],"f":[ids],"a":[ids],"m":[ids],"r":[ids]} */
     private static void apply(Entry e, String text) {
         e.loading = false;
         e.fetchedAt = System.currentTimeMillis();
         e.roles.clear();
         e.on = false;
         e.canEdit = false;
+        e.bot = false;
+        e.sanctions.clear();
         e.pro = false;
         e.isPro = false;
         e.proVisibility = PRO_ALL;
+        e.counts = "111";
+        e.countRules = DEFAULT_COUNT_RULES;
+        e.top = "11";
+        e.topRules = "00";
         if (text.isEmpty() || text.length() > 64 * 1024) {
             e.known = true;
             return;
@@ -250,9 +398,26 @@ public class KatRoleBadges {
             final JSONObject root = new JSONObject(text);
             e.on = root.optInt("on", 0) == 1;
             e.canEdit = root.optInt("edit", 0) == 1;
+            e.bot = root.has("edit");   // (without it: it isn't there, or doesn't answer this user)
+            final JSONArray sanctions = root.optJSONArray("s");
+            for (int i = 0; sanctions != null && i < sanctions.length() && i < 16; i++) {
+                e.sanctions.add(sanctions.optString(i));
+            }
             e.pro = root.optInt("pro", 0) == 1;
             e.isPro = root.optInt("isPro", 0) == 1;
             e.proVisibility = Math.max(PRO_ALL, Math.min(PRO_NONE, root.optInt("pv", PRO_ALL)));
+            if (root.optString("n").matches("[01]{3}")) {
+                e.counts = root.optString("n");
+            }
+            if (root.optString("nr").matches("[012]{2}[01]")) {
+                e.countRules = root.optString("nr");
+            }
+            if (root.optString("tn").matches("[01]{2}")) {
+                e.top = root.optString("tn");
+            }
+            if (root.optString("tnr").matches("[012]{2}")) {
+                e.topRules = root.optString("tnr");
+            }
             put(e, root.optJSONArray("r"), FREE);
             put(e, root.optJSONArray("m"), MOD);
             put(e, root.optJSONArray("a"), ADMIN);

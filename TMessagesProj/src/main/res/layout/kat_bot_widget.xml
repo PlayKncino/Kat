@@ -102,8 +102,20 @@
                 android:stackFromBottom="true"
                 android:transcriptMode="alwaysScroll" />
 
+            <ViewFlipper
+        android:id="@+id/kat_widget_skeleton"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="1500"
+        android:inAnimation="@anim/kat_widget_pulse">
+
+        <include layout="@layout/kat_bot_widget_skeleton" />
+    </ViewFlipper>
+
             <TextView
                 android:id="@+id/kat_widget_empty"
+                android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
@@ -162,6 +174,15 @@
                     android:padding="11dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/input_mic" />
+
+                <ImageView
+                    android:id="@+id/kat_widget_send_icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:padding="12dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/send_plane_24"
+                    android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>

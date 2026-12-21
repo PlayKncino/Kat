@@ -11,6 +11,17 @@
     android:paddingRight="44dp"
     android:paddingTop="3dp">
 
+    <ViewFlipper
+        android:id="@+id/kat_widget_enter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:inAnimation="@anim/kat_widget_enter_in">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
     <RelativeLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -27,8 +38,7 @@
             android:layout_marginBottom="-1dp"
             android:layout_marginTop="1dp"
             android:scaleType="fitXY"
-            android:src="@drawable/kat_widget_bubble_in"
-            android:tint="#26000000" />
+            android:src="@drawable/kat_widget_bubble_in_shadow" />
 
         <ImageView
             android:id="@+id/kat_widget_bubble"
@@ -75,4 +85,13 @@
                 android:textSize="11sp" />
         </LinearLayout>
     </RelativeLayout>
+
+    <LinearLayout
+        android:id="@+id/kat_widget_buttons"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone" />
+    </LinearLayout>
+    </ViewFlipper>
 </LinearLayout>

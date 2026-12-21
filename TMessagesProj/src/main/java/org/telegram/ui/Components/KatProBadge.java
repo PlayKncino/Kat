@@ -10,7 +10,7 @@ import android.graphics.Shader;
 import androidx.core.graphics.PathParser;
 
 /**
- * Kat: the Pro badge drawn in a corner of a Pro group's photo (the owner's request, 2026-12-17): a white rocket on an
+ * Kat: the Pro badge: the rocket of a Pro group's "Grupo Pro" tag in its info (moved there from the photo, 2026-12-18) (the owner's request, 2026-12-17): a white rocket on an
  * orange circle (like "🚀 Pro" in @HeyKatAI's Mini App), with a ring of the background's color around it. Who sees it
  * is the group admins' choice, answered by the bot (KatRoleBadges.showsPro).
  */
@@ -62,5 +62,43 @@ public class KatProBadge {
         path.setFillType(Path.FillType.EVEN_ODD);
         glyph.setAlpha(a);
         canvas.drawPath(path, glyph);
+    }
+
+    /** The badge as a Drawable, size px big (for the note shown when the "Grupo Pro" tag is tapped). */
+    public static class BadgeDrawable extends android.graphics.drawable.Drawable {
+        private final int size;
+
+        public BadgeDrawable(int size) {
+            this.size = size;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            final android.graphics.Rect b = getBounds();
+            KatProBadge.draw(canvas, b.exactCenterX(), b.exactCenterY(), Math.min(b.width(), b.height()) / 2f, 0, 0, 1f);
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return size;
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return size;
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
     }
 }

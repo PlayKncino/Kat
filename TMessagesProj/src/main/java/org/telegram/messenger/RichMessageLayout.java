@@ -362,6 +362,122 @@ public class RichMessageLayout {
         return first instanceof RichPhotoBlock || first instanceof RichVideoBlock || first instanceof RichCollageBlock || first instanceof RichSlideshowBlock || first instanceof RichWidgetBlock;
     }
 
+    // ---- Kat: dates shown in their format, as in plain messages ----
+
+    /** What each date shows in this layout: kept, so that quotes and selection format the text the same way. */
+    private final IdentityHashMap<TL_iv.textDate, String> katDates = new IdentityHashMap<>();
+    /** The blocks with media, code or widgets: they have no dates of their own and stay as they are when dates change. */
+    private final IdentityHashMap<TL_iv.PageBlock, RichBlock> katStaticBlocks = new IdentityHashMap<>();
+    private IdentityHashMap<TL_iv.PageBlock, RichBlock> katKeptBlocks;
+    private IdentityHashMap<TL_iv.PageBlock, Integer> katTableScroll;
+
+    private String katDateText(TL_iv.textDate date, TLRPC.TL_messageEntityFormattedDate entity) {
+        if (entity.flags == 0) {
+            return null;   // (no format: its own text)
+        }
+        String shown = katDates.get(date);
+        if (shown == null) {
+            shown = LocaleController.formatEntityFormattedDate(entity);
+            katDates.put(date, shown);
+        }
+        return shown;
+    }
+
+    /**
+     * Some messages put the day and the time in two tags of the same date, both asking for the full format: each would
+     * read as the whole date. Returns the index of the last of the repeated ones that follow `i` (or `i`).
+     */
+    static int katSkipRepeatedDate(ArrayList<TL_iv.RichText> texts, int i) {
+        if (!(texts.get(i) instanceof TL_iv.textDate) || ((TL_iv.textDate) texts.get(i)).flags == 0) {
+            return i;
+        }
+        final TL_iv.textDate date = (TL_iv.textDate) texts.get(i);
+        for (int j = i + 1; j < texts.size(); ++j) {
+            final TL_iv.RichText next = texts.get(j);
+            if (next instanceof TL_iv.textDate && ((TL_iv.textDate) next).date == date.date && ((TL_iv.textDate) next).flags == date.flags) {
+                i = j;
+            } else if (!(next instanceof TL_iv.textPlain) || ((TL_iv.textPlain) next).text == null || !((TL_iv.textPlain) next).text.trim().isEmpty()
+                || ((TL_iv.textPlain) next).text.indexOf('\n') >= 0) {
+                break;
+            }
+        }
+        return i;
+    }
+
+    private static int katStyleFlags(TL_iv.RichText text) {
+        int flags = 0;
+        while (text != null) {
+            if (text instanceof TL_iv.textBold) flags |= TEXT_FLAG_BOLD;
+            else if (text instanceof TL_iv.textItalic) flags |= TEXT_FLAG_ITALIC;
+            else if (text instanceof TL_iv.textUnderline) flags |= TEXT_FLAG_UNDERLINE;
+            else if (text instanceof TL_iv.textStrike) flags |= TEXT_FLAG_STRIKETHROUGH;
+            else if (text instanceof TL_iv.textFixed) flags |= TEXT_FLAG_MONO;
+            else if (text instanceof TL_iv.textMarked) flags |= TEXT_FLAG_MARKED;
+            else break;
+            text = text.text;
+        }
+        return flags;
+    }
+
+    /** The times of the relative dates, to know when they change. */
+    public ArrayList<Integer> getRelativeDates() {
+        final ArrayList<Integer> dates = new ArrayList<>();
+        for (TL_iv.textDate date : katDates.keySet()) {
+            if (date.relative) dates.add(date.date);
+        }
+        return dates;
+    }
+
+    public boolean isBeingTouched() {
+        return pressedBlock != null;
+    }
+
+    /** Lays the message out again if one of its relative dates reads differently now. */
+    public boolean refreshRelativeDates() {
+        boolean changed = false;
+        for (java.util.Map.Entry<TL_iv.textDate, String> e : katDates.entrySet()) {
+            if (!e.getKey().relative) continue;
+            final TLRPC.TL_messageEntityFormattedDate entity = new TLRPC.TL_messageEntityFormattedDate();
+            entity.flags = e.getKey().flags;
+            entity.date = e.getKey().date;
+            entity.applyFlags();
+            if (!TextUtils.equals(e.getValue(), LocaleController.formatEntityFormattedDate(entity))) {
+                changed = true;
+                break;
+            }
+        }
+        if (!changed || messageObject == null || richMessage == null || richMessage != messageObject.getDisplayRichMessage() || isBeingTouched()) {
+            return false;
+        }
+        katKeptBlocks = new IdentityHashMap<>(katStaticBlocks);
+        katTableScroll = new IdentityHashMap<>();
+        for (RichBlock block : blocks) {
+            if (block instanceof RichTableBlock) {
+                katTableScroll.put(((RichTableBlock) block).pageBlock, ((RichTableBlock) block).scrollX);
+            }
+        }
+        try {
+            layout(null);
+        } finally {
+            katKeptBlocks = null;
+            katTableScroll = null;
+        }
+        return true;
+    }
+
+    private RichBlock katKept(TL_iv.PageBlock pageBlock) {
+        final RichBlock block = katKeptBlocks == null ? null : katKeptBlocks.get(pageBlock);
+        if (block != null) {
+            block.parentDetails = null;
+            block.listLevel = 0;
+        }
+        return block;
+    }
+
+    private boolean katIsKept(RichBlock block) {
+        return katKeptBlocks != null && katKeptBlocks.containsValue(block);
+    }
+
     private RichMessageLayout prev;
     public void layout(RichMessageLayout prev) {
         height = 0;
@@ -369,9 +485,12 @@ public class RichMessageLayout {
         final View attachedView = this.view;
         if (attachedView != null) {
             for (int i = 0; i < blocks.size(); ++i) {
+                if (katIsKept(blocks.get(i))) continue;
                 blocks.get(i).detach(attachedView);
             }
         }
+        katDates.clear();
+        katStaticBlocks.clear();
 
         unsupportedBlocks.clear();
         unsupportedBlocksRoot.clear();
@@ -379,8 +498,10 @@ public class RichMessageLayout {
         quotes.clear();
         anchors.clear();
         textAnchors.clear();
-        audioMessages.clear();
-        audioBlocks.clear();
+        if (katKeptBlocks == null) {
+            audioMessages.clear();
+            audioBlocks.clear();
+        }
         textBlocks.clear();
         textBlockCharOffsets.clear();
         textBlockBlockIndex.clear();
@@ -460,6 +581,7 @@ public class RichMessageLayout {
 
         if (attachedView != null) {
             for (int i = 0; i < blocks.size(); ++i) {
+                if (katIsKept(blocks.get(i))) continue;
                 blocks.get(i).attach(attachedView);
             }
         }
@@ -941,7 +1063,9 @@ public class RichMessageLayout {
             blocks.add(block);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockPreformatted) {
-            final RichBlock block = new RichPreformattedBlock(this, padding, maxWidth, (TL_iv.pageBlockPreformatted) pageBlock, findPrevBlock(pageBlock, RichPreformattedBlock.class));
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichPreformattedBlock(this, padding, maxWidth, (TL_iv.pageBlockPreformatted) pageBlock, findPrevBlock(pageBlock, RichPreformattedBlock.class));
+            katStaticBlocks.put(pageBlock, block);
             block.accessibilityLabelResId = R.string.ArticleCode;
             blocks.add(block);
             return block;
@@ -1148,7 +1272,12 @@ public class RichMessageLayout {
         } else if (pageBlock instanceof TL_iv.pageBlockTable) {
             final RichBlock block;
             try {
-                block = new RichTableBlock(this, padding, maxWidth, (TL_iv.pageBlockTable) pageBlock);
+                final RichTableBlock table = new RichTableBlock(this, padding, maxWidth, (TL_iv.pageBlockTable) pageBlock);
+                final Integer tableScroll = katTableScroll == null ? null : katTableScroll.get(pageBlock);
+                if (tableScroll != null) {
+                    table.scrollX = Math.max(0, Math.min(tableScroll, table.maxScrollX));
+                }
+                block = table;
             } catch (IllegalArgumentException e) {
                 return null;
             }
@@ -1156,7 +1285,9 @@ public class RichMessageLayout {
             blocks.add(block);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockMath) {
-            final RichBlock block = new RichMathBlock(this, padding, maxWidth, (TL_iv.pageBlockMath) pageBlock);
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichMathBlock(this, padding, maxWidth, (TL_iv.pageBlockMath) pageBlock);
+            katStaticBlocks.put(pageBlock, block);
             blocks.add(block);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockDivider) {
@@ -1165,31 +1296,41 @@ public class RichMessageLayout {
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockPhoto) {
             final TL_iv.pageBlockPhoto photo = (TL_iv.pageBlockPhoto) pageBlock;
-            final RichBlock block = new RichPhotoBlock(this, padding, maxWidth, photo, blocks.isEmpty());
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichPhotoBlock(this, padding, maxWidth, photo, blocks.isEmpty());
+            katStaticBlocks.put(pageBlock, block);
             blocks.add(block);
             emitCaption(photo.caption, padding, textFlags);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockVideo) {
             final TL_iv.pageBlockVideo video = (TL_iv.pageBlockVideo) pageBlock;
-            final RichBlock block = new RichVideoBlock(this, padding, maxWidth, video, blocks.isEmpty());
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichVideoBlock(this, padding, maxWidth, video, blocks.isEmpty());
+            katStaticBlocks.put(pageBlock, block);
             blocks.add(block);
             emitCaption(video.caption, padding, textFlags);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockCollage) {
             final TL_iv.pageBlockCollage collage = (TL_iv.pageBlockCollage) pageBlock;
-            final RichBlock block = new RichCollageBlock(this, padding, maxWidth, collage, blocks.isEmpty());
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichCollageBlock(this, padding, maxWidth, collage, blocks.isEmpty());
+            katStaticBlocks.put(pageBlock, block);
             blocks.add(block);
             emitCaption(collage.caption, padding, textFlags);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockSlideshow) {
             final TL_iv.pageBlockSlideshow slideshow = (TL_iv.pageBlockSlideshow) pageBlock;
-            final RichBlock block = new RichSlideshowBlock(this, padding, maxWidth, slideshow, blocks.isEmpty());
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichSlideshowBlock(this, padding, maxWidth, slideshow, blocks.isEmpty());
+            katStaticBlocks.put(pageBlock, block);
             blocks.add(block);
             emitCaption(slideshow.caption, padding, textFlags);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockMap) {
             final TL_iv.pageBlockMap map = (TL_iv.pageBlockMap) pageBlock;
-            final RichBlock block = new RichMapBlock(this, padding, maxWidth, map);
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichMapBlock(this, padding, maxWidth, map);
+            katStaticBlocks.put(pageBlock, block);
             blocks.add(block);
             emitCaption(map.caption, padding, textFlags);
             return block;
@@ -1222,13 +1363,17 @@ public class RichMessageLayout {
                     audioBlocks.put(blockAudio, mo);
                 }
             }
-            final RichBlock block = new RichAudioBlock(this, padding, maxWidth, blockAudio);
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichAudioBlock(this, padding, maxWidth, blockAudio);
+            katStaticBlocks.put(pageBlock, block);
             blocks.add(block);
             emitCaption(blockAudio.caption, padding, textFlags);
             return block;
         } else if (pageBlock instanceof TL_iv.pageBlockDocument) {
             final TL_iv.pageBlockDocument document = (TL_iv.pageBlockDocument) pageBlock;
-            final RichBlock block = new RichDocumentBlock(this, padding, maxWidth, document);
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichDocumentBlock(this, padding, maxWidth, document);
+            katStaticBlocks.put(pageBlock, block);
             blocks.add(block);
             emitCaption(document.caption, padding, textFlags);
             return block;
@@ -1243,7 +1388,9 @@ public class RichMessageLayout {
             return null;
         } else if (pageBlock instanceof TL_iv.pageBlockEmbed && RichWidgetBlock.supports((TL_iv.pageBlockEmbed) pageBlock)) {
             final TL_iv.pageBlockEmbed embed = (TL_iv.pageBlockEmbed) pageBlock;
-            final RichBlock block = new RichWidgetBlock(this, padding, RichWidgetBlock.contentWidth(embed, maxWidth), embed, blocks.isEmpty());
+            final RichBlock kept = katKept(pageBlock);
+            final RichBlock block = kept != null ? kept : new RichWidgetBlock(this, padding, RichWidgetBlock.contentWidth(embed, maxWidth), embed, blocks.isEmpty());
+            katStaticBlocks.put(pageBlock, block);
             blocks.add(block);
             emitCaption(embed.caption, padding, textFlags);
             return block;
@@ -2206,6 +2353,7 @@ public class RichMessageLayout {
         } else if (text instanceof TL_iv.textConcat) {
             for (int i = 0; i < text.texts.size(); ++i) {
                 formatText(text.texts.get(i), out, flags);
+                i = katSkipRepeatedDate(text.texts, i);
             }
         } else if (text instanceof TL_iv.textSubscript) {
             flags |= TEXT_FLAG_SUBSCRIPT;
@@ -2327,7 +2475,18 @@ public class RichMessageLayout {
             entity.long_date = textDate.long_date;
             entity.day_of_week = textDate.day_of_week;
             entity.date = textDate.date;
+            entity.flags = textDate.flags;
             flags |= TEXT_FLAG_URL;
+            final String shown = katDateText(textDate, entity);
+            if (!TextUtils.isEmpty(shown)) {
+                // Kat: the date in the format it asks for ("in 13 minutes"…), not the text it was sent with
+                flags |= katStyleFlags(textDate.text);
+                final int start = out.length();
+                out.append(shown);
+                setSpansWithoutClash(new StyleSpan(this, flags), out, start, out.length());
+                setSpansWithoutClash(FormattedDateSpan.ofApplied(getString(text), null, entity), out, start, out.length());
+                return out;
+            }
             formatTextAndSetSpan(text.text, out, flags, new StyleSpan(this, flags), new FormattedDateSpan(getString(text), null, entity));
         } else if (text instanceof TL_iv.textButton) {
             final TL_iv.textButton textButton = (TL_iv.textButton) text;

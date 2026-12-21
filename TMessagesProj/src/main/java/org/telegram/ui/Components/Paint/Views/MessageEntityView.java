@@ -1403,7 +1403,7 @@ public class MessageEntityView extends EntityView {
         invalidateAll();
     }
 
-    public TLRPC.Message copyMessage(TLRPC.Message msg) {
+    public static TLRPC.Message copyMessage(TLRPC.Message msg) {
         TLRPC.Message newmsg;
         if (msg instanceof TLRPC.TL_message) {
             newmsg = new TLRPC.TL_message();

@@ -39,6 +39,7 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.KatDefaultChats;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
@@ -733,6 +734,40 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
         return error != null && (error.code < 0 || error.code >= 500 || error.text != null && error.text.contains("TIMEOUT"));
     }
 
+    public static final int KAT_ASK_NONE = 0, KAT_ASK_WAITING = 1, KAT_ASK_READY = 2;
+    private String katResultsQuery; // whose results are in searchResultBotContext
+
+    /**
+     * Whether the first result of what is typed to @HeyKatAI is asking its AI ("ask" in the bot's lib/inline_menu.js): then the
+     * message panel has a send button that sends it, not the cross that erases the text. Waiting: its results are on their way
+     * and the text looks like a question (not a command), so there's no cross in between while typing.
+     */
+    public int getKatAskState() {
+        if (foundContextBot == null || foundContextBot.id != KatDefaultChats.BOT_ID || !inlineMediaEnabled || !allowBots || searchingContextQuery == null) {
+            return KAT_ASK_NONE;
+        }
+        final String text = searchingContextQuery.trim();
+        if (text.isEmpty()) {
+            return KAT_ASK_NONE;
+        }
+        if (searchResultBotContext != null && searchingContextQuery.equals(katResultsQuery)) {
+            return !searchResultBotContext.isEmpty() && "ask".equals(searchResultBotContext.get(0).id) ? KAT_ASK_READY : KAT_ASK_NONE;
+        }
+        return "/.?;!".indexOf(text.charAt(0)) < 0 ? KAT_ASK_WAITING : KAT_ASK_NONE;
+    }
+
+    /** Asks the current query again if it was lost (no connection). */
+    public void katAskAgain() {
+        if (foundContextBot != null && searchingContextQuery != null && !isKatQueryAlive()) {
+            katRetriedQuery = null;
+            searchForContextBotResults(false, foundContextBot, searchingContextQuery, "");
+        }
+    }
+
+    public String getKatQuery() {
+        return searchingContextQuery;
+    }
+
     private void searchForContextBot(final String username, final String query) {
         if (foundContextBot != null && foundContextBot.username != null && foundContextBot.username.equals(username) && searchingContextQuery != null && searchingContextQuery.equals(query) && isKatQueryAlive()) {
             return;
@@ -782,6 +817,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             }
             return;
         }
+        searchingContextQuery = query; // Kat: before telling the delegate, which looks at it (getKatAskState)
         if (delegate != null) {
             if (foundContextBot != null) {
                 delegate.onContextSearch(true);
@@ -792,7 +828,6 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
         }
         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
         final MessagesStorage messagesStorage = MessagesStorage.getInstance(currentAccount);
-        searchingContextQuery = query;
         // Kat: with the offset of the previous query, scrolling its results asked for a later page of this one and cancelled the first
         nextQueryOffset = null;
         katRetriedQuery = null;
@@ -975,6 +1010,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                 if (searchResultBotContext == null || offset.length() == 0) {
                     searchResultBotContext = res.results;
                     contextMedia = res.gallery;
+                    katResultsQuery = query;
                 } else {
                     added = true;
                     searchResultBotContext.addAll(res.results);
@@ -1004,6 +1040,9 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                     notifyItemRangeInserted(searchResultBotContext.size() - res.results.size() + (hasTop ? 1 : 0), res.results.size());
                 } else {
                     notifyDataSetChanged();
+                    if (user.id == KatDefaultChats.BOT_ID && delegate != null) {
+                        delegate.onContextSearch(false); // again, now that the results are there (getKatAskState)
+                    }
                 }
             }
         });

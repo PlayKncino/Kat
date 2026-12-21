@@ -26,7 +26,7 @@ public class KatRoleBadgeSpan extends ReplacementSpan {
     public final int role;
     private final BadgeDrawable drawable;
     private final int size = dp(16);
-    private final int gap = dp(4);
+    private int gap = dp(4);
 
     public KatRoleBadgeSpan(int role) {
         this.role = role;
@@ -37,6 +37,11 @@ public class KatRoleBadgeSpan extends ReplacementSpan {
         final SpannableString text = new SpannableString("\u2060");
         text.setSpan(new KatRoleBadgeSpan(role), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return text;
+    }
+
+    /** Right after a word (no boosts between them): more room, so that it doesn't touch it. */
+    public void afterText() {
+        gap = dp(7);
     }
 
     public int getWidth() {

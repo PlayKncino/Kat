@@ -54,6 +54,7 @@ public class KatSettingsBackup {
     /** A backup that was read: the settings it has, and how many entries were left out. */
     public static class Backup {
         public final Map<String, Boolean> settings = new LinkedHashMap<>();
+        public int roundCamera = -1;   // (KatConfig.ROUND_CAMERA_*; -1: the backup doesn't say)
         public int ignored;
         public long created;
     }
@@ -67,6 +68,7 @@ public class KatSettingsBackup {
         for (Map.Entry<String, Boolean> e : KatConfig.getAll().entrySet()) {
             settings.put(e.getKey(), e.getValue());
         }
+        settings.put(KatConfig.ROUND_CAMERA, KatConfig.getRoundCamera());
         final JSONObject root = new JSONObject();
         root.put(MARK, FORMAT);
         root.put("app", BuildVars.BUILD_VERSION_STRING);
@@ -113,11 +115,14 @@ public class KatSettingsBackup {
                 final Object value = settings.opt(key);
                 if (KatConfig.DEFAULTS.containsKey(key) && value instanceof Boolean) {
                     backup.settings.put(key, (Boolean) value);
+                } else if (KatConfig.ROUND_CAMERA.equals(key) && value instanceof Integer
+                    && (Integer) value >= KatConfig.ROUND_CAMERA_LAST && (Integer) value <= KatConfig.ROUND_CAMERA_REAR) {
+                    backup.roundCamera = (Integer) value;
                 } else {
                     backup.ignored++;
                 }
             }
-            return backup.settings.isEmpty() ? null : backup;
+            return backup.settings.isEmpty() && backup.roundCamera < 0 ? null : backup;
         } catch (Throwable e) {
             FileLog.e(e);
             return null;
@@ -265,6 +270,21 @@ public class KatSettingsBackup {
                 text.append("\n").append(onOff(next)).append(" · ").append(getString(R.string.KatBackupNoChange));
             }
         }
+        if (backup.roundCamera >= 0) {
+            final int now = KatConfig.getRoundCamera();
+            if (text.length() > 0) {
+                text.append("\n\n");
+            }
+            final int start = text.length();
+            text.append(getString(R.string.KatRoundCamera));
+            if (now != backup.roundCamera) {
+                changes++;
+                text.setSpan(new StyleSpan(Typeface.BOLD), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text.append("\n").append(cameraName(now)).append("  →  ").append(cameraName(backup.roundCamera));
+            } else {
+                text.append("\n").append(cameraName(now)).append(" · ").append(getString(R.string.KatBackupNoChange));
+            }
+        }
         if (backup.ignored > 0) {
             text.append("\n\n").append(LocaleControllerHelper.ignored(backup.ignored));
         }
@@ -276,6 +296,7 @@ public class KatSettingsBackup {
         } else {
             builder.setPositiveButton(getString(R.string.KatBackupApply), (d, w) -> {
                 KatConfig.setAll(backup.settings);
+                KatConfig.setRoundCamera(backup.roundCamera);   // (-1 changes nothing)
                 if (onApplied != null) {
                     onApplied.run();
                 }
@@ -284,6 +305,10 @@ public class KatSettingsBackup {
             builder.setNegativeButton(getString(R.string.Cancel), null);
         }
         fragment.showDialog(builder.create());
+    }
+
+    private static String cameraName(int camera) {
+        return getString(camera == KatConfig.ROUND_CAMERA_FRONT ? R.string.KatRoundCameraFront : camera == KatConfig.ROUND_CAMERA_REAR ? R.string.KatRoundCameraRear : R.string.KatRoundCameraLast);
     }
 
     private static String onOff(boolean value) {

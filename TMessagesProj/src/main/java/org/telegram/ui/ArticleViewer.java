@@ -3013,6 +3013,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
                 spannableStringBuilder.setSpan(new TextStyleSpan(run), 0, spannableStringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             return spannableStringBuilder;
+        } else if (richText instanceof TL_iv.textDate) {
+            final String date = katFormatDate((TL_iv.textDate) richText);
+            return date != null ? date : getText(parent, page, parentView, parentRichText, richText.text, parentBlock, maxWidth);
         } else if (richText instanceof TL_iv.textPhone) {
             SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder(getText(parent, page, parentView, parentRichText, ((TL_iv.textPhone) richText).text, parentBlock, maxWidth));
             MetricAffectingSpan[] innerSpans = spannableStringBuilder.getSpans(0, spannableStringBuilder.length(), MetricAffectingSpan.class);
@@ -3121,10 +3124,25 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             return getPlainText(((TL_iv.textMarked) richText).text);
         } else if (richText instanceof TL_iv.textPhone) {
             return getPlainText(((TL_iv.textPhone) richText).text);
+        } else if (richText instanceof TL_iv.textDate) {
+            final String date = katFormatDate((TL_iv.textDate) richText);
+            return date != null ? date : getPlainText(richText.text);
         } else if (richText instanceof TL_iv.textImage) {
             return "";
         }
         return "";
+    }
+
+    /** Kat: a date in the format it asks for; null if it has none, and then its own text is shown. */
+    private static String katFormatDate(TL_iv.textDate date) {
+        if (date.flags == 0) {
+            return null;
+        }
+        final TLRPC.TL_messageEntityFormattedDate entity = new TLRPC.TL_messageEntityFormattedDate();
+        entity.flags = date.flags;
+        entity.date = date.date;
+        entity.applyFlags();
+        return LocaleController.formatEntityFormattedDate(entity);
     }
 
     public static String getUrl(TL_iv.RichText richText) {

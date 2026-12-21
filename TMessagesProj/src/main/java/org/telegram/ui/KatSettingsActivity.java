@@ -46,6 +46,12 @@ public class KatSettingsActivity extends UniversalFragment {
     private static final int ID_RESET = 10;
     private static final int ID_ROLE_BADGES = 11;
 
+    private static final int ID_CAMERA_FRONT = 12;
+    private static final int ID_CAMERA_REAR = 13;
+    private static final int ID_CAMERA_LAST = 14;
+
+    private static final int ID_INFO_ON_PHOTO = 15;
+
     private static final int REQUEST_IMPORT = 7301;
 
     @Override
@@ -86,12 +92,19 @@ public class KatSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.KatSettingsMessageField)));
         items.add(UItem.asCheck(ID_BOT_BUTTON, getString(R.string.KatBotButton)).setChecked(KatConfig.isBotButtonInChats()));
         items.add(UItem.asShadow(getString(R.string.KatBotButtonInfo)));
+        items.add(UItem.asHeader(getString(R.string.KatRoundCamera)));
+        items.add(UItem.asRadio(ID_CAMERA_FRONT, getString(R.string.KatRoundCameraFront)).setChecked(KatConfig.getRoundCamera() == KatConfig.ROUND_CAMERA_FRONT));
+        items.add(UItem.asRadio(ID_CAMERA_REAR, getString(R.string.KatRoundCameraRear)).setChecked(KatConfig.getRoundCamera() == KatConfig.ROUND_CAMERA_REAR));
+        items.add(UItem.asRadio(ID_CAMERA_LAST, getString(R.string.KatRoundCameraLast)).setChecked(KatConfig.getRoundCamera() == KatConfig.ROUND_CAMERA_LAST));
+        items.add(UItem.asShadow(getString(R.string.KatRoundCameraInfo)));
         items.add(UItem.asHeader(getString(R.string.KatSettingsChats)));
         items.add(UItem.asCheck(ID_NEXT_CHAT, getString(R.string.KatPullToNextChat)).setChecked(KatConfig.isPullToNextChat()));
         items.add(UItem.asShadow(getString(R.string.KatPullToNextChatInfo)));
         items.add(UItem.asHeader(getString(R.string.KatSettingsGroups)));
         items.add(UItem.asCheck(ID_ROLE_BADGES, getString(R.string.KatRoleBadges)).setChecked(KatConfig.get(KatConfig.ROLE_BADGES)));
         items.add(UItem.asShadow(getString(R.string.KatRoleBadgesInfo)));
+        items.add(UItem.asCheck(ID_INFO_ON_PHOTO, getString(R.string.KatInfoOnPhoto)).setChecked(KatConfig.get(KatConfig.INFO_ON_PHOTO)));
+        items.add(UItem.asShadow(getString(R.string.KatInfoOnPhotoInfo)));
         items.add(UItem.asHeader(getString(R.string.KatSettingsProfiles)));
         items.add(UItem.asCheck(ID_STATUS_DOTS, getString(R.string.KatStatusDots)).setChecked(KatConfig.isStatusDots()));
         items.add(UItem.asCheck(ID_PROFILE_ID, getString(R.string.KatIdInProfiles)).setChecked(KatConfig.isIdInProfiles()));
@@ -119,6 +132,18 @@ public class KatSettingsActivity extends UniversalFragment {
                 break;
             case ID_ROLE_BADGES:
                 KatConfig.set(KatConfig.ROLE_BADGES, !KatConfig.get(KatConfig.ROLE_BADGES));
+                break;
+            case ID_INFO_ON_PHOTO:
+                KatConfig.set(KatConfig.INFO_ON_PHOTO, !KatConfig.get(KatConfig.INFO_ON_PHOTO));
+                break;
+            case ID_CAMERA_FRONT:
+                KatConfig.setRoundCamera(KatConfig.ROUND_CAMERA_FRONT);
+                break;
+            case ID_CAMERA_REAR:
+                KatConfig.setRoundCamera(KatConfig.ROUND_CAMERA_REAR);
+                break;
+            case ID_CAMERA_LAST:
+                KatConfig.setRoundCamera(KatConfig.ROUND_CAMERA_LAST);
                 break;
             case ID_STATUS_DOTS:
                 KatConfig.set(KatConfig.STATUS_DOTS, !KatConfig.isStatusDots());

@@ -87,10 +87,14 @@ abstract class GenerateLocalizationUtilsJavaTask : DefaultTask() {
                 java.appendLine()
                 java.appendLine("        switch (language) {")
 
-                for (tag in languageTags) {
-                    if (!tag.contains('-')) {
+                // Kat: a language that only has a regional file (pt-BR) uses it for every region, as the app's
+                // "Português (Brasil)" arrives here as plain "pt".
+                val languages = languageTags.associateBy { it.substringBefore('-') }
+                for ((language, regional) in languages) {
+                    val tag = if (language in languageTags) language else regional
+                    run {
                         java.append("            case \"")
-                        java.append(escapeJavaString(tag))
+                        java.append(escapeJavaString(language))
                         java.append("\": return \"")
                         java.append(getLocalizationAssetName(tag))
                         java.appendLine("\";")

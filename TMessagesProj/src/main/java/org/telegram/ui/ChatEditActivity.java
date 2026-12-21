@@ -168,6 +168,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
     private ShadowSectionCell katBotSettingsSectionCell;
     private org.telegram.ui.Cells.TextCheckCell katRoleBadgesCell;
     private TextSettingsCell katProBadgeCell;
+    private TextSettingsCell katCountsCell;
     private final org.telegram.messenger.KatRoleBadges.Listener katRolesListener = id -> {
         if (id == this.chatId) {
             updateKatRoleBadgesCell(true);
@@ -457,11 +458,12 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         katRoleBadgesCell.setVisibility(shown ? View.VISIBLE : View.GONE);
         // (Pro groups: who sees the Pro badge on its photo)
         final boolean pro = shown && org.telegram.messenger.KatRoleBadges.isPro(currentAccount, chatId);
-        katRoleBadgesCell.setTextAndValueAndCheck(getString(R.string.KatGroupRoleBadges), getString(R.string.KatGroupRoleBadgesInfo), org.telegram.messenger.KatRoleBadges.isOn(currentAccount, chatId), true, pro);
+        katRoleBadgesCell.setTextAndValueAndCheck(getString(R.string.KatGroupRoleBadges), getString(R.string.KatGroupRoleBadgesInfo), org.telegram.messenger.KatRoleBadges.isOn(currentAccount, chatId), true, true);
         if (katProBadgeCell != null) {
             katProBadgeCell.setVisibility(pro ? View.VISIBLE : View.GONE);
-            katProBadgeCell.setTextAndValue(getString(R.string.KatGroupProBadge), katProBadgeName(org.telegram.messenger.KatRoleBadges.proVisibility(currentAccount, chatId)), false);
+            katProBadgeCell.setTextAndValue(getString(R.string.KatGroupProBadge), katProBadgeName(org.telegram.messenger.KatRoleBadges.proVisibility(currentAccount, chatId)), true);
         }
+        katCountsCell.setVisibility(shown ? View.VISIBLE : View.GONE);
         if (katBotSettingsCell != null) {
             katBotSettingsCell.setNeedDivider(shown);
         }
@@ -1227,7 +1229,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             doneButton = simpleActionBar.createDoneButton(done_button, getString(R.string.Save));
         }
 
-        if (locationCell != null || /*signCell != null ||*/ historyCell != null || typeCell != null || linkedCell != null || forumsCell != null) {
+        if (locationCell != null || /*signCell != null ||*/ historyCell != null || typeCell != null || linkedCell != null || forumsCell != null || colorCell != null) {
             settingsSectionCell = new TextInfoPrivacyCell(context, 12, resourceProvider);
             if (forumsCell != null) {
                 settingsSectionCell.setText(getString(R.string.ForumToggleDescription));
@@ -1276,6 +1278,13 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
                 showDialog(builder.create());
             });
             linearLayout1.addView(katProBadgeCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            // Kat: who may see and share the message counts of this group
+            katCountsCell = new TextSettingsCell(context);
+            katCountsCell.setBackground(Theme.getSelectorDrawable(true));
+            katCountsCell.setVisibility(View.GONE);
+            katCountsCell.setText(getString(R.string.KatGroupCounts), false);
+            katCountsCell.setOnClickListener(v -> presentFragment(new KatGroupCountsActivity(chatId)));
+            linearLayout1.addView(katCountsCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             org.telegram.messenger.KatRoleBadges.addListener(katRolesListener);
             org.telegram.messenger.KatRoleBadges.request(currentAccount, currentChat, true);
             katBotSettingsSectionCell = new ShadowSectionCell(context);
@@ -2420,7 +2429,8 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         }
 
         if (settingsSectionCell != null) {
-            settingsSectionCell.setVisibility(/*signCell == null && */typeCell == null && (linkedCell == null || linkedCell.getVisibility() != View.VISIBLE) && (historyCell == null || historyCell.getVisibility() != View.VISIBLE) && (locationCell == null || locationCell.getVisibility() != View.VISIBLE) ? View.GONE : View.VISIBLE);
+            // (Kat: with fewer rights "Appearance" may be the only row there: it keeps its gap with the next section too)
+            settingsSectionCell.setVisibility(/*signCell == null && */typeCell == null && colorCell == null && forumsCell == null && (linkedCell == null || linkedCell.getVisibility() != View.VISIBLE) && (historyCell == null || historyCell.getVisibility() != View.VISIBLE) && (locationCell == null || locationCell.getVisibility() != View.VISIBLE) ? View.GONE : View.VISIBLE);
         }
 
         if (logCell != null) {
@@ -2595,7 +2605,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
 
     public void updateColorCell() {
         if (colorCell != null) {
-            colorCell.set(currentChat, (historyCell != null && historyCell.getVisibility() == View.VISIBLE) || /*(signCell != null && signCell.getVisibility() == View.VISIBLE) || */(forumsCell != null && forumsCell.getVisibility() == View.VISIBLE) || ChatObject.isMegagroup(currentChat) && ChatObject.hasAdminRights(currentChat) || (autoTranslationCell != null && autoTranslationCell.getVisibility() == View.VISIBLE));
+            colorCell.set(currentChat, (historyCell != null && historyCell.getVisibility() == View.VISIBLE) || /*(signCell != null && signCell.getVisibility() == View.VISIBLE) || */(forumsCell != null && forumsCell.getVisibility() == View.VISIBLE) || (autoTranslationCell != null && autoTranslationCell.getVisibility() == View.VISIBLE));
         }
     }
 

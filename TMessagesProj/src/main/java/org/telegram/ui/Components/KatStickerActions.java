@@ -144,7 +144,7 @@ public class KatStickerActions {
         }, "KatStickerConvert").start();
     }
 
-    private static void saveToDownloads(BaseFragment fragment, File file, String name, String mime) {
+    static void saveToDownloads(BaseFragment fragment, File file, String name, String mime) {
         MediaController.saveFile(file.getAbsolutePath(), fragment.getParentActivity(), 2, name, mime, uri -> AndroidUtilities.runOnUIThread(() -> {
             if (uri != null) {
                 BulletinFactory.of(fragment).createSimpleBulletin(R.raw.ic_download, AndroidUtilities.replaceTags(getString(R.string.KatStickerSaved))).show();
@@ -413,14 +413,14 @@ public class KatStickerActions {
                         return;
                     }
                     dismiss();
-                    offer(chat, webm, preview);
+                    offer(chat, webm, preview, true, "😀");
                 });
             }, "KatGifSticker").start();
         }
     }
 
-    /** Telegram's menu for a new sticker (send, add to favourites, add to a pack or a new one), for a ready video sticker. */
-    private static void offer(ChatActivity chat, File webm, File preview) {
+    /** Telegram's menu for a new sticker (send, add to favourites, add to a pack or a new one), for a ready sticker: webm or webp. */
+    static void offer(ChatActivity chat, File file, File preview, boolean video, String emojiForIt) {
         if (chat.getParentActivity() == null || !(chat.getFragmentView() instanceof FrameLayout)) {
             return;
         }
@@ -436,13 +436,15 @@ public class KatStickerActions {
         maker.katHelperOnly = true;
         maker.setCurrentAccount(chat.getCurrentAccount());
         parent.addView(maker, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        final VideoEditedInfo info = new VideoEditedInfo();
-        info.isSticker = true;
-        info.katEncodedWebm = true;
-        info.mediaEntities = new ArrayList<>();
+        final VideoEditedInfo info = video ? new VideoEditedInfo() : null;
+        if (info != null) {
+            info.isSticker = true;
+            info.katEncodedWebm = true;
+            info.mediaEntities = new ArrayList<>();
+        }
         final ArrayList<String> emojis = new ArrayList<>();
-        emojis.add("😀");
-        final String path = webm.getAbsolutePath();
+        emojis.add(emojiForIt);
+        final String path = file.getAbsolutePath();
         final Runnable remove = () -> { };
         ContentPreviewViewer.getInstance().setStickerSetForCustomSticker(null);
         ContentPreviewViewer.getInstance().showCustomStickerActions(preview.getAbsolutePath(), null, maker, emojis, new ContentPreviewViewer.ContentPreviewViewerDelegate() {

@@ -4071,6 +4071,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messageObject == null || button == null || parentFragment == null) {
             return;
         }
+        if (KatStats.onButton(parentFragment, messageObject, button)) {
+            return;   // (Kat: /mensajes, counted by this app)
+        }
         final boolean cacheFinal;
         int type;
         if (TLKeyboardHelper.isType(button, TL_keyboard.TL_inlineButtonTypeUrlAuth.class)) {

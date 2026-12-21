@@ -50,7 +50,7 @@ public class RoundVideoRecorder extends FrameLayout {
 
         file = StoryEntry.makeCacheFile(UserConfig.selectedAccount, true);
 
-        cameraView = new CameraView(context, true, false) {
+        cameraView = new CameraView(context, org.telegram.messenger.KatConfig.roundCameraToOpen() == org.telegram.utils.recorder.round.RoundVideoSession.CameraFacing.FRONT, false) {
             private final Path circlePath = new Path();
             @Override
             protected void dispatchDraw(Canvas canvas) {

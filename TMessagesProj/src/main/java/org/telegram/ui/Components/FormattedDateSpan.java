@@ -35,6 +35,11 @@ public class FormattedDateSpan extends URLSpan {
         this.applied = applied;
     }
 
+    /** Kat: a span over a date that is already shown in its format (rich messages). */
+    public static FormattedDateSpan ofApplied(String originalText, TextStyleSpan.TextStyleRun run, TLRPC.TL_messageEntityFormattedDate entity) {
+        return new FormattedDateSpan(new FormattedDateSpan(originalText, run, entity), true);
+    }
+
     public boolean needReplaceText() {
         return entity.flags != 0;
     }

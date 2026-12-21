@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.text.TextUtils;
 import android.graphics.drawable.Drawable;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
@@ -31,18 +32,53 @@ public class KatBotWidgetProvider extends AppWidgetProvider {
     private static boolean inited;
     private static final Runnable refreshRunnable = () -> refreshAll(ApplicationLoader.applicationContext);
 
+    private static final String ACTION_SEND = "app.kat.widget.SEND";
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (intent != null && ACTION_SEND.equals(intent.getAction())) {
+            ApplicationLoader.postInitApplication();
+            sendDraft(context, goAsync());
+            return;
+        }
+        super.onReceive(context, intent);
+    }
+
+    // The send button: the field's text goes to @HeyKatAI without opening the app
+    private static void sendDraft(Context context, PendingResult result) {
+        final int account = account();
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!UserConfig.getInstance(account).isClientActivated()) {
+                return;
+            }
+            KatDefaultChats.withBot(account, bot -> {
+                if (bot == null) {
+                    return;   // (no connection yet: the text stays in the field)
+                }
+                final String text = takeDraft(context);   // (given once: a second tap finds nothing to send)
+                if (!TextUtils.isEmpty(text)) {
+                    SendMessagesHelper.getInstance(account).sendMessage(SendMessagesHelper.SendMessageParams.of(text, KatDefaultChats.BOT_ID));
+                    KatBotWidgetJob.start(context);   // (awake until the answer comes, to show it)
+                }
+            });
+        });
+        // Android keeps the app awake meanwhile, for the message to leave the phone (it allows 10 seconds)
+        AndroidUtilities.runOnUIThread(result::finish, 7000);
+    }
+
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         super.onUpdate(context, appWidgetManager, appWidgetIds);
         ApplicationLoader.postInitApplication();
-        for (int id : appWidgetIds) {
-            updateWidget(context, appWidgetManager, id);
-        }
+        // (awake until the messages are in)
+        final PendingResult result = goAsync();
+        refresh(context, appWidgetIds, result != null ? result::finish : null);
     }
 
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager, int appWidgetId, Bundle newOptions) {
-        updateWidget(context, appWidgetManager, appWidgetId);
+        ApplicationLoader.postInitApplication();
+        refresh(context, new int[]{appWidgetId}, null);
     }
 
     /** The account whose chat is shown: the one in use. */
@@ -66,6 +102,24 @@ public class KatBotWidgetProvider extends AppWidgetProvider {
             }
             inited = true;
             final NotificationCenter.NotificationCenterDelegate delegate = (id, account, args) -> {
+                // What @HeyKatAI is writing, live ("Thinking…", then its words if it sends them)
+                if (id == NotificationCenter.botForumDraftUpdate) {
+                    final BotForumHelper.BotForumTextDraftUpdateNotification update = (BotForumHelper.BotForumTextDraftUpdateNotification) args[0];
+                    if (update.botUserId == KatDefaultChats.BOT_ID) {
+                        KatBotWidgetFactory.draft = update.messageObject;
+                        scheduleRefresh();
+                    }
+                    return;
+                } else if (id == NotificationCenter.botForumDraftDelete) {
+                    if (((BotForumHelper.BotForumTextDraftDeleteNotification) args[0]).botUserId == KatDefaultChats.BOT_ID) {
+                        KatBotWidgetFactory.draft = null;
+                        scheduleRefresh();
+                    }
+                    return;
+                }
+                if (id == NotificationCenter.didReceiveNewMessages && (Long) args[0] == KatDefaultChats.BOT_ID) {
+                    KatBotWidgetFactory.draft = null;   // (the answer, or a new question: the draft is over)
+                }
                 if (id == NotificationCenter.didSetNewTheme || id == NotificationCenter.didSetNewWallpapper || id == NotificationCenter.messagesDeleted
                         || args.length > 0 && args[0] instanceof Long && (Long) args[0] == KatDefaultChats.BOT_ID
                         || id == NotificationCenter.messageReceivedByServer) {
@@ -78,15 +132,54 @@ public class KatBotWidgetProvider extends AppWidgetProvider {
                 center.addObserver(delegate, NotificationCenter.messagesDeleted);
                 center.addObserver(delegate, NotificationCenter.messageReceivedByServer);
                 center.addObserver(delegate, NotificationCenter.replaceMessagesObjects);
+                center.addObserver(delegate, NotificationCenter.botForumDraftUpdate);
+                center.addObserver(delegate, NotificationCenter.botForumDraftDelete);
             }
             NotificationCenter.getGlobalInstance().addObserver(delegate, NotificationCenter.didSetNewTheme);
             NotificationCenter.getGlobalInstance().addObserver(delegate, NotificationCenter.didSetNewWallpapper);
+            // Drawn again whenever the app starts: after a force stop or an update the launcher keeps an old copy whose
+            // taps (the field, the mic) no longer work, and a dictated text could be missing from the field
+            AndroidUtilities.runOnUIThread(refreshRunnable, 2000);
         });
     }
 
+    private static boolean refreshScheduled;
+
+    // (not put off by what keeps coming: a draft being written changes several times a second)
     private static void scheduleRefresh() {
-        AndroidUtilities.cancelRunOnUIThread(refreshRunnable);
-        AndroidUtilities.runOnUIThread(refreshRunnable, 800);
+        if (!refreshScheduled) {
+            refreshScheduled = true;
+            AndroidUtilities.runOnUIThread(() -> {
+                refreshScheduled = false;
+                refreshRunnable.run();
+            }, 350);
+        }
+    }
+
+    // The text dictated with the widget's microphone, kept in its field until the chat takes it (tapping the field)
+    private static android.content.SharedPreferences draftPrefs(Context context) {
+        return context.getSharedPreferences("kat_widget", Context.MODE_PRIVATE);
+    }
+
+    public static void addDraft(Context context, String text) {
+        if (TextUtils.isEmpty(text)) {
+            return;
+        }
+        final String old = draftPrefs(context).getString("draft", "");
+        draftPrefs(context).edit().putString("draft", TextUtils.isEmpty(old) ? text.trim() : old + " " + text.trim()).apply();
+        updateFields(context);
+        refreshAll(context);
+    }
+
+    /** The dictated text, given once: the widget's field is empty again after it. */
+    public static String takeDraft(Context context) {
+        final String text = draftPrefs(context).getString("draft", "");
+        if (!TextUtils.isEmpty(text)) {
+            draftPrefs(context).edit().remove("draft").apply();
+            updateFields(context);
+            refreshAll(context);
+        }
+        return text;
     }
 
     public static void refreshAll(Context context) {
@@ -96,15 +189,111 @@ public class KatBotWidgetProvider extends AppWidgetProvider {
             if (ids == null || ids.length == 0) {
                 return;
             }
+            refresh(context, ids, null);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static final java.util.concurrent.ExecutorService loader = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final java.util.concurrent.atomic.AtomicInteger loads = new java.util.concurrent.atomic.AtomicInteger();
+    private static KatBotWidgetFactory factory;   // (only in the loader's thread)
+
+    /**
+     * Since Android 12 the messages go inside the widget's own update. Before, the launcher asks KatBotWidgetService
+     * for them; newer Androids turn that into updates of their own which, coming late, bring back the previous widget
+     * (the text already sent, again in the field).
+     */
+    private static void refresh(Context context, int[] ids, Runnable done) {
+        final AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        if (android.os.Build.VERSION.SDK_INT < 31) {
             for (int id : ids) {
-                updateWidget(context, manager, id);
+                updateWidget(context, manager, id, null);
+                manager.notifyAppWidgetViewDataChanged(id, R.id.kat_widget_list);
+            }
+            if (done != null) {
+                done.run();
+            }
+            return;
+        }
+        if (done == null && loads.get() > 1) {
+            return;   // (one is waiting its turn already: it will bring everything)
+        }
+        loads.incrementAndGet();
+        loader.execute(() -> {
+            RemoteViews.RemoteCollectionItems items = null;
+            try {
+                if (factory == null) {
+                    factory = new KatBotWidgetFactory(ApplicationLoader.applicationContext);
+                }
+                factory.onDataSetChanged();
+                items = factory.items();
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            loads.decrementAndGet();
+            final RemoteViews.RemoteCollectionItems list = items;
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    if (list != null) {
+                        for (int id : manager.getAppWidgetIds(new ComponentName(context, KatBotWidgetProvider.class))) {
+                            updateWidget(context, manager, id, list);
+                        }
+                    }
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+                if (done != null) {
+                    done.run();
+                }
+            });
+        });
+    }
+
+    // Only the field and its button, at once: the messages take a moment
+    private static void updateFields(Context context) {
+        try {
+            final AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            for (int id : manager.getAppWidgetIds(new ComponentName(context, KatBotWidgetProvider.class))) {
+                final RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.kat_bot_widget);
+                field(context, rv, id, account());
+                manager.partiallyUpdateAppWidget(id, rv);
             }
         } catch (Exception e) {
             FileLog.e(e);
         }
     }
 
-    public static void updateWidget(Context context, AppWidgetManager manager, int appWidgetId) {
+    private static void field(Context context, RemoteViews rv, int appWidgetId, int account) {
+        final String draft = draftPrefs(context).getString("draft", "");
+        rv.setTextColor(R.id.kat_widget_hint, Theme.getColor(TextUtils.isEmpty(draft) ? Theme.key_chat_messagePanelHint : Theme.key_chat_messagePanelText));
+        rv.setInt(R.id.kat_widget_mic_bg, "setColorFilter", Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
+        rv.setInt(R.id.kat_widget_mic_icon, "setColorFilter", 0xFFFFFFFF);
+        // As in a chat: the microphone while the field is empty, the send button when it has text
+        final boolean canSend = !TextUtils.isEmpty(draft);
+        rv.setViewVisibility(R.id.kat_widget_mic_icon, canSend ? View.GONE : View.VISIBLE);
+        rv.setViewVisibility(R.id.kat_widget_send_icon, canSend ? View.VISIBLE : View.GONE);
+        rv.setContentDescription(R.id.kat_widget_mic, LocaleController.getString(canSend ? R.string.Send : R.string.KatBotWidgetSpeak));
+        rv.setTextViewText(R.id.kat_widget_hint, TextUtils.isEmpty(draft) ? LocaleController.getString(R.string.TypeMessage) : draft);
+        final Intent typing = openChat(context, account, 0);
+        typing.putExtra("kat_keyboard", true);   // (the field opens the chat ready to write: with the keyboard)
+        rv.setOnClickPendingIntent(R.id.kat_widget_field, PendingIntent.getActivity(context, 7400 + appWidgetId, typing, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        // The button: sends the field's text, or opens Android's voice typing if there's none
+        if (canSend) {
+            final Intent send = new Intent(context, KatBotWidgetProvider.class);
+            send.setAction(ACTION_SEND);
+            send.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            rv.setOnClickPendingIntent(R.id.kat_widget_mic, PendingIntent.getBroadcast(context, 7500 + appWidgetId, send, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        } else {
+            final Intent voice = new Intent(context, KatWidgetVoiceActivity.class);
+            voice.putExtra("currentAccount", account);
+            voice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);   // (not "no history": it waits for the voice typing's answer)
+            rv.setOnClickPendingIntent(R.id.kat_widget_mic, PendingIntent.getActivity(context, 7300 + appWidgetId, voice, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
+    }
+
+    /** `items`: the messages, or null if the launcher asks for them (before Android 12). */
+    private static void updateWidget(Context context, AppWidgetManager manager, int appWidgetId, Object items) {
         final int account = account();
         final RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.kat_bot_widget);
 
@@ -120,15 +309,12 @@ public class KatBotWidgetProvider extends AppWidgetProvider {
         rv.setTextColor(R.id.kat_widget_subtitle, Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         rv.setTextColor(R.id.kat_widget_empty, Theme.getColor(Theme.key_chat_serviceText));
         rv.setInt(R.id.kat_widget_field_bg, "setColorFilter", panel);
-        rv.setTextColor(R.id.kat_widget_hint, Theme.getColor(Theme.key_chat_messagePanelHint));
-        rv.setInt(R.id.kat_widget_mic_bg, "setColorFilter", Theme.getColor(Theme.key_chat_messagePanelVoiceBackground));
-        rv.setInt(R.id.kat_widget_mic_icon, "setColorFilter", 0xFFFFFFFF);
+        field(context, rv, appWidgetId, account);
 
         // The bot's name and photo
         final TLRPC.User bot = MessagesController.getInstance(account).getUser(KatDefaultChats.BOT_ID);
         rv.setTextViewText(R.id.kat_widget_title, bot != null ? UserObject.getUserName(bot) : "Kat");
         rv.setTextViewText(R.id.kat_widget_subtitle, LocaleController.getString(R.string.Bot));
-        rv.setTextViewText(R.id.kat_widget_hint, LocaleController.getString(R.string.TypeMessage));
         rv.setTextViewText(R.id.kat_widget_empty, LocaleController.getString(R.string.KatBotWidgetEmpty));
         Bitmap avatar = null;
         if (bot != null && bot.photo != null && bot.photo.photo_small != null) {
@@ -144,32 +330,30 @@ public class KatBotWidgetProvider extends AppWidgetProvider {
         }
 
         // The messages
-        final Intent service = new Intent(context, KatBotWidgetService.class);
-        service.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
-        service.setData(Uri.parse(service.toUri(Intent.URI_INTENT_SCHEME)));
-        rv.setRemoteAdapter(R.id.kat_widget_list, service);
-        rv.setEmptyView(R.id.kat_widget_list, R.id.kat_widget_empty);
+        if (items != null && android.os.Build.VERSION.SDK_INT >= 31) {
+            rv.setRemoteAdapter(R.id.kat_widget_list, (RemoteViews.RemoteCollectionItems) items);
+        } else {
+            final Intent service = new Intent(context, KatBotWidgetService.class);
+            service.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+            service.setData(Uri.parse(service.toUri(Intent.URI_INTENT_SCHEME)));
+            rv.setRemoteAdapter(R.id.kat_widget_list, service);
+        }
+        // (while they load, grey bubbles that pulse; then, if there are none, the text that says so)
+        final boolean loading = KatBotWidgetFactory.loading;
+        rv.setViewVisibility(loading ? R.id.kat_widget_empty : R.id.kat_widget_skeleton, View.GONE);
+        rv.setEmptyView(R.id.kat_widget_list, loading ? R.id.kat_widget_skeleton : R.id.kat_widget_empty);
 
         // Opening the chat: the header, the field, a message
         final PendingIntent open = PendingIntent.getActivity(context, 7100 + appWidgetId, openChat(context, account, 0), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         rv.setOnClickPendingIntent(R.id.kat_widget_header, open);
-        final Intent typing = openChat(context, account, 0);
-        typing.putExtra("kat_keyboard", true);   // (the field opens the chat ready to write: with the keyboard)
-        rv.setOnClickPendingIntent(R.id.kat_widget_field, PendingIntent.getActivity(context, 7400 + appWidgetId, typing, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         final Intent template = new Intent(context, LaunchActivity.class);
         template.setAction("com.tmessages.openchat" + appWidgetId + "_" + Integer.MAX_VALUE);
         template.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
         template.addCategory(Intent.CATEGORY_LAUNCHER);
         rv.setPendingIntentTemplate(R.id.kat_widget_list, PendingIntent.getActivity(context, 7200 + appWidgetId, template, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
 
-        // The microphone: a voice message from here
-        final Intent voice = new Intent(context, KatWidgetVoiceActivity.class);
-        voice.putExtra("currentAccount", account);
-        voice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
-        rv.setOnClickPendingIntent(R.id.kat_widget_mic, PendingIntent.getActivity(context, 7300 + appWidgetId, voice, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
 
         manager.updateAppWidget(appWidgetId, rv);
-        manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.kat_widget_list);
     }
 
     private static Drawable wallpaperOf;

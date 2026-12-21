@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kat: the widget preview's microphone button: a blue circle with a white microphone -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#FF3E9FEB" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/kat_widget_preview_mic_icon" android:left="12dp" android:top="12dp" android:right="12dp" android:bottom="12dp" />
+</layer-list>

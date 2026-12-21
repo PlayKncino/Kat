@@ -5599,6 +5599,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         AndroidUtilities.runOnUIThread(() -> {
             channelAdmins.put(chatId, array);
+            KatRoleBadges.onAdminsLoaded(chatId);
             if (cache) {
                 loadingChannelAdmins.delete(chatId);
                 loadChannelAdmins(chatId, false);
@@ -9863,6 +9864,12 @@ public class MessagesController extends BaseController implements NotificationCe
                 getConnectionsManager().bindRequestToGuid(reqId, classGuid);
             } else {
                 final boolean skipPeerDialog = skipPeerDialogOnLoadGuids.contains(classGuid) && dialogs_dict.get(dialogId) == null;
+                if (KatBotAccount.is(currentAccount)) {
+                    // Kat: bots can't ask for what was sent before: there is only what this device has
+                    final TLRPC.TL_messages_messages nothing = new TLRPC.TL_messages_messages();
+                    Utilities.stageQueue.postRunnable(() -> processLoadedMessages(nothing, 0, dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, true, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null));
+                    return;
+                }
                 if (!ChatObject.isMonoForum(chat) && loadDialog && !skipPeerDialog && (load_type == LOAD_AROUND_MESSAGE || load_type == LOAD_FROM_UNREAD) && last_message_id == 0) {
                     TLRPC.TL_messages_getPeerDialogs req = new TLRPC.TL_messages_getPeerDialogs();
                     TLRPC.InputPeer inputPeer = getInputPeer(dialogId);
@@ -10630,6 +10637,16 @@ public class MessagesController extends BaseController implements NotificationCe
         if (fromCache) {
             getMessagesStorage().getDialogs(folderId, offset == 0 ? 0 : nextDialogsCacheOffset.get(folderId, 0), count, folderId == 0 && offset == 0);
         } else {
+            if (KatBotAccount.is(currentAccount)) {   // Kat: bots can't ask for their chats
+                dialogsEndReached.put(folderId, true);
+                serverDialogsEndReached.put(folderId, true);
+                loadingDialogs.put(folderId, false);
+                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                if (onEmptyCallback != null) {
+                    AndroidUtilities.runOnUIThread(onEmptyCallback);
+                }
+                return;
+            }
             TLRPC.TL_messages_getDialogs req = new TLRPC.TL_messages_getDialogs();
             req.limit = count;
             req.exclude_pinned = true;
@@ -10895,6 +10912,12 @@ public class MessagesController extends BaseController implements NotificationCe
         if (peer == null) {
             return;
         }
+        if (KatBotAccount.is(currentAccount)) {   // Kat: bots can't ask for a chat
+            if (taskId != 0) {
+                getMessagesStorage().removePendingTask(taskId);
+            }
+            return;
+        }
         long dialogId = DialogObject.getPeerDialogId(peer);
         if (gettingUnknownDialogs.indexOfKey(dialogId) >= 0) {
             return;
@@ -10999,6 +11022,17 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void resetDialogs(boolean query, int seq, int newPts, int date, int qts) {
+        if (query && KatBotAccount.is(currentAccount)) {
+            // Kat: too much happened while away, and bots can't ask for their chats: it goes on from now
+            getMessagesStorage().setLastPtsValue(newPts);
+            getMessagesStorage().saveDiffParams(seq, newPts, date, qts);
+            getConnectionsManager().setIsUpdating(false);
+            Utilities.stageQueue.postRunnable(() -> {
+                gettingDifference = false;
+                getDifference();
+            });
+            return;
+        }
         if (query) {
             if (resetingDialogs) {
                 return;
@@ -14622,6 +14656,15 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     protected void loadUnknownChannel(final TLRPC.Chat channel, long taskId) {
+        if (KatBotAccount.is(currentAccount)) {   // Kat: bots can't ask for a chat, but for its last changes they can
+            if (taskId != 0) {
+                getMessagesStorage().removePendingTask(taskId);
+            }
+            if (channel instanceof TLRPC.TL_channel && channel.access_hash != 0) {
+                getChannelDifference(channel.id, 1, 0, getInputChannel(channel));
+            }
+            return;
+        }
         if (!(channel instanceof TLRPC.TL_channel) || gettingUnknownChannels.indexOfKey(channel.id) >= 0) {
             return;
         }
@@ -15537,6 +15580,11 @@ public class MessagesController extends BaseController implements NotificationCe
         if (loadingPinnedDialogs.indexOfKey(folderId) >= 0 || getUserConfig().isPinnedDialogsLoaded(folderId)) {
             return;
         }
+        if (KatBotAccount.is(currentAccount)) {   // Kat
+            getUserConfig().setPinnedDialogsLoaded(folderId, true);
+            getUserConfig().saveConfig(false);
+            return;
+        }
         loadingPinnedDialogs.put(folderId, 1);
         TLRPC.TL_messages_getPinnedDialogs req = new TLRPC.TL_messages_getPinnedDialogs();
         req.folder_id = folderId;
@@ -16421,7 +16469,13 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (channelPts == 0) {
                             channelPts = getMessagesStorage().getChannelPtsSync(channelId);
                             if (channelPts == 0) {
-                                for (int c = 0; c < updates.chats.size(); c++) {
+                                if (KatBotAccount.is(currentAccount) && getUpdatePts(update) > getUpdatePtsCount(update)) {
+                                    // Kat: the first news of this chat: it starts here (bots can't ask for it)
+                                    channelPts = getUpdatePts(update) - getUpdatePtsCount(update);
+                                    channelsPts.put(channelId, channelPts);
+                                    getMessagesStorage().saveChannelPts(channelId, channelPts);
+                                }
+                                for (int c = 0; channelPts == 0 && c < updates.chats.size(); c++) {
                                     TLRPC.Chat chat = updates.chats.get(c);
                                     if (chat.id == channelId) {
                                         loadUnknownChannel(chat, 0);

@@ -502,7 +502,7 @@ public class RichQuote {
             final TL_iv.textDiff diff = (TL_iv.textDiff) text;
             return flatToFormatted(RichTextStyle.isEmpty(diff.text) ? diff.old_text : diff.text, ranges, flatOffset, isEnd, position);
         }
-        final boolean atomic = text instanceof TL_iv.textPlain || text instanceof TL_iv.textMath || text instanceof TL_iv.textCustomEmoji || text instanceof TL_iv.textButton;
+        final boolean atomic = text instanceof TL_iv.textPlain || text instanceof TL_iv.textMath || text instanceof TL_iv.textCustomEmoji || text instanceof TL_iv.textButton || text instanceof TL_iv.textDate;
         if (!atomic) {
             return flatToFormatted(text.text, ranges, flatOffset, isEnd, position);
         }
@@ -692,10 +692,15 @@ public class RichQuote {
             }
             if (text instanceof TL_iv.textConcat) {
                 final ArrayList<TL_iv.RichText> children = new ArrayList<>();
-                for (TL_iv.RichText child : text.texts) {
-                    final TL_iv.RichText sliced = slice(child, from, to);
+                for (int i = 0; i < text.texts.size(); ++i) {
+                    final TL_iv.RichText sliced = slice(text.texts.get(i), from, to);
                     if (sliced != null) {
                         children.add(sliced);
+                        // Kat: a repeated date isn't shown, but the quote must have it: the server compares it with the message
+                        final int last = RichMessageLayout.katSkipRepeatedDate(text.texts, i);
+                        while (i < last) {
+                            children.add(text.texts.get(++i));
+                        }
                     }
                 }
                 if (children.isEmpty()) return null;

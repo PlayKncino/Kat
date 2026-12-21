@@ -969,6 +969,11 @@ public class FileRefController extends BaseController {
                 return false;
             }
             req.sticker.document.file_reference = file_reference;
+            if (requester.args.length > 1 && requester.args[1] instanceof Runnable) {
+                // Kat: only the fresh reference was wanted (KatStickerPacks sends its own request)
+                AndroidUtilities.runOnUIThread((Runnable) requester.args[1]);
+                return true;
+            }
             getConnectionsManager().sendRequest(req, (response, error) -> {
 
             });
@@ -1068,7 +1073,9 @@ public class FileRefController extends BaseController {
             //do nothing
         } else if (args[0] instanceof TLRPC.TL_stickers_addStickerToSet) {
             TLRPC.TL_stickers_addStickerToSet req = (TLRPC.TL_stickers_addStickerToSet) args[0];
-            //do nothing
+            if (args.length > 1 && args[1] instanceof Runnable) {
+                AndroidUtilities.runOnUIThread((Runnable) args[1]);
+            }
         } else if (args[0] instanceof TLRPC.TL_messages_faveSticker) {
             TLRPC.TL_messages_faveSticker req = (TLRPC.TL_messages_faveSticker) args[0];
             //do nothing

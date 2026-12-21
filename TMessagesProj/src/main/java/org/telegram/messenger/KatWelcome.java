@@ -40,7 +40,7 @@ public class KatWelcome {
     /** On the chat list: a welcome still to ask for, or an update's notes (UI thread). */
     public static void check(int account) {
         final UserConfig config = UserConfig.getInstance(account);
-        if (!config.isClientActivated() || busy[account]) {
+        if (!config.isClientActivated() || busy[account] || KatBotAccount.is(account)) {
             return;
         }
         final long now = SystemClock.elapsedRealtime();
@@ -90,9 +90,20 @@ public class KatWelcome {
 
     private static void ask(int account, String query, Utilities.Callback<JSONObject> done) {
         busy[account] = true;
+        query(account, query, answer -> {
+            busy[account] = false;
+            done.run(answer);
+        });
+    }
+
+    /** A hidden inline query to the bot, and the data it answers; null if none. */
+    static void query(int account, String query, Utilities.Callback<JSONObject> done) {
+        if (KatBotAccount.is(account)) {
+            done.run(null);   // (bots can't use other bots)
+            return;
+        }
         KatDefaultChats.withBot(account, bot -> {
             if (bot == null) {
-                busy[account] = false;
                 done.run(null);
                 return;
             }
@@ -103,7 +114,6 @@ public class KatWelcome {
             req.query = query;
             req.offset = "";
             ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                busy[account] = false;
                 JSONObject answer = null;
                 if (response instanceof TLRPC.messages_BotResults) {
                     for (TLRPC.BotInlineResult result : ((TLRPC.messages_BotResults) response).results) {
@@ -125,7 +135,7 @@ public class KatWelcome {
      * "kat:<body> <time> <signature>": the signature (HMAC-SHA256 with the key shared with the bot, KAT_BRIDGE_KEY in
      * local.properties) shows the bot it's this app asking; without the key, the query goes unsigned.
      */
-    private static String signed(long userId, String body) {
+    static String signed(long userId, String body) {
         final String key = BuildConfig.KAT_BRIDGE_KEY;
         if (key == null || key.isEmpty()) {
             return "kat:" + body;

@@ -555,6 +555,9 @@ public class CaptionStory extends CaptionContainerView {
                 if (AndroidUtilities.rectTmp.contains(ev.getX(i), ev.getY(i))) {
                     if (ev.getAction() == MotionEvent.ACTION_DOWN || ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
                         currentRecorder.cameraView.switchCamera();
+                        // (Kat: the next round video opens with it)
+                        org.telegram.utils.settings.SharedSettings.roundVideoLastCamera.set(currentRecorder.cameraView.isFrontface()
+                            ? org.telegram.utils.recorder.round.RoundVideoSession.CameraFacing.FRONT : org.telegram.utils.recorder.round.RoundVideoSession.CameraFacing.BACK);
                         if (flipButton instanceof AnimatedVectorDrawable) {
                             ((AnimatedVectorDrawable) flipButton).start();
                         }

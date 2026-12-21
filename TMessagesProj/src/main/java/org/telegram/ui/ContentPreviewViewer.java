@@ -752,6 +752,11 @@ public class ContentPreviewViewer {
                     icons.add(inFavs ? R.drawable.msg_unfave : R.drawable.msg_fave);
                     actions.add(2);
                 }
+                if (importingSticker == null && org.telegram.ui.Components.KatStickerPacks.canAdd(currentDocument)) {
+                    items.add(LocaleController.getString(R.string.KatStickerAddToPack));
+                    icons.add(R.drawable.menu_sticker_add);
+                    actions.add(1101);
+                }
                 if (delegate != null) {
                     if (currentStickerSet != null && !(currentStickerSet instanceof TLRPC.TL_inputStickerSetEmpty) && delegate.needOpen()) {
                         items.add(LocaleController.formatString(R.string.ViewPackPreview));
@@ -824,6 +829,8 @@ public class ContentPreviewViewer {
                             delegate.editSticker(currentDocument);
                         } else if (actions.get(which) == 8) {
                             delegate.deleteSticker(currentDocument);
+                        } else if (actions.get(which) == 1101) {
+                            org.telegram.ui.Components.KatStickerPacks.show(parentActivity, currentAccount, currentDocument, parentObject, resourcesProvider);
                         }
                         dismissPopupWindow();
                     }

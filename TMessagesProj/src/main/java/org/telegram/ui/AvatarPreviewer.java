@@ -82,7 +82,7 @@ public class AvatarPreviewer {
     }
 
     public static boolean canPreview(Data data) {
-        return data != null && (data.imageLocation != null || data.thumbImageLocation != null);
+        return data != null && (data.kat != null || data.imageLocation != null || data.thumbImageLocation != null);
     }
 
     private ViewGroup view;
@@ -206,11 +206,13 @@ public class AvatarPreviewer {
         }
 
         public static Data of(TLRPC.User user, TLRPC.UserFull userFull, MenuItem... menuItems) {
-            ImageLocation imageLocation = ImageLocation.getForUserOrChat(userFull.user, ImageLocation.TYPE_BIG);
+            // Kat: (kept on the device, it comes without the user)
+            final TLRPC.User fullUser = userFull.user != null ? userFull.user : user;
+            ImageLocation imageLocation = ImageLocation.getForUserOrChat(fullUser, ImageLocation.TYPE_BIG);
             if (imageLocation == null && userFull.profile_photo != null) {
                 imageLocation = ImageLocation.getForPhoto(FileLoader.getClosestPhotoSizeWithSize(userFull.profile_photo.sizes, 500), userFull.profile_photo);
             }
-            final ImageLocation thumbImageLocation = ImageLocation.getForUserOrChat(userFull.user, ImageLocation.TYPE_SMALL);
+            final ImageLocation thumbImageLocation = ImageLocation.getForUserOrChat(fullUser, ImageLocation.TYPE_SMALL);
             final String thumbFilter = thumbImageLocation != null && thumbImageLocation.photoSize instanceof TLRPC.TL_photoStrippedSize ? "b" : null;
             final ImageLocation videoLocation;
             final String videoFileName;
@@ -224,7 +226,7 @@ public class AvatarPreviewer {
                 videoFileName = null;
             }
             final String videoFilter = videoLocation != null && videoLocation.imageType == FileLoader.IMAGE_TYPE_ANIMATION ? ImageLoader.AUTOPLAY_FILTER : null;
-            return new Data(imageLocation, thumbImageLocation, videoLocation, null, thumbFilter, videoFilter, videoFileName, thumb, userFull.user, menuItems, null);
+            return new Data(imageLocation, thumbImageLocation, videoLocation, null, thumbFilter, videoFilter, videoFileName, thumb, fullUser, menuItems, null);
         }
 
         public static Data of(TLRPC.Chat chat, int classGuid, MenuItem... menuItems) {
@@ -265,6 +267,16 @@ public class AvatarPreviewer {
         private final Object parentObject;
         private final MenuItem[] menuItems;
         private final InfoLoadTask<?, ?> infoLoadTask;
+
+        /** Kat: the group the photo was held in, to show who this is there (KatPeerInfoView). */
+        private TLRPC.Chat kat;
+        private org.telegram.ui.Components.KatPeerInfoView.Delegate katDelegate;
+
+        public Data withKatInfo(TLRPC.Chat group, org.telegram.ui.Components.KatPeerInfoView.Delegate delegate) {
+            kat = group;
+            katDelegate = delegate;
+            return this;
+        }
 
         private Data(ImageLocation imageLocation, ImageLocation thumbImageLocation, ImageLocation videoLocation, String imageFilter, String thumbImageFilter, String videoFilter, String videoFileName, BitmapDrawable thumb, Object parentObject, MenuItem[] menuItems, InfoLoadTask<?, ?> infoLoadTask) {
             this.imageLocation = imageLocation;
@@ -382,6 +394,10 @@ public class AvatarPreviewer {
         private final FrameLayout container;
         private final AvatarView avatarView;
         private final ActionBarPopupWindow.ActionBarPopupWindowLayout menu;
+        private org.telegram.ui.Components.KatPeerInfoView katInfo;
+        private android.widget.ScrollView katInfoScroll;
+        private boolean katNoPhoto;
+        private boolean katOnlyPhoto;   // (the photo was tapped: big, without the data)
         private final Callback callback;
         private final Theme.ResourcesProvider resourcesProvider;
         private final GlassSourceBitmap iBlur3SourceBitmap = new GlassSourceBitmap();
@@ -427,16 +443,30 @@ public class AvatarPreviewer {
                     int maxMenuHeight = height - minAvatarSize - dp(24 + 24);
                     menu.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(maxMenuHeight, MeasureSpec.AT_MOST));
 
-                    int avatarSize = MathUtils.clamp(height - menu.getMeasuredHeight() - dp(24 + 24), minAvatarSize, maxAvatarSize);
+                    int katHeight = 0;
+                    if (katInfoScroll != null && !katOnlyPhoto) {
+                        final int max = height - menu.getMeasuredHeight() - dp(60 + 24 + 24);
+                        katInfoScroll.measure(MeasureSpec.makeMeasureSpec(Math.min(width - dp(8), dp(440)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(0, max), MeasureSpec.AT_MOST));
+                        // (no room, as in landscape: only the photo and the menu)
+                        katHeight = katInfoScroll.getMeasuredHeight() < dp(120) ? 0 : katInfoScroll.getMeasuredHeight();
+                        katInfoScroll.setAlpha(katHeight == 0 ? 0f : 1f);
+                        if (katNoPhoto) {
+                            maxAvatarSize = Math.min(maxAvatarSize, dp(120));
+                        }
+                    }
+                    int avatarSize = MathUtils.clamp(height - menu.getMeasuredHeight() - katHeight - dp(24 + 24), minAvatarSize, maxAvatarSize);
                     avatarView.measure(MeasureSpec.makeMeasureSpec(avatarSize, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(avatarSize, MeasureSpec.EXACTLY));
 
-                    int verticalOffset = (height - avatarSize - menu.getMeasuredHeight() - dp(24 + 24)) / 2;
+                    int verticalOffset = (height - avatarSize - menu.getMeasuredHeight() - katHeight - dp(24 + 24)) / 2;
 
                     FrameLayout.LayoutParams avatarLayoutParams = (LayoutParams) avatarView.getLayoutParams();
                     FrameLayout.LayoutParams menuLayoutParams = (LayoutParams) menu.getLayoutParams();
 
                     avatarLayoutParams.topMargin = verticalOffset + dp(8);
-                    menuLayoutParams.topMargin = verticalOffset + dp(8) + avatarSize + dp(4);
+                    menuLayoutParams.topMargin = verticalOffset + dp(8) + avatarSize + dp(4) + katHeight;
+                    if (katInfoScroll != null) {
+                        ((LayoutParams) katInfoScroll.getLayoutParams()).topMargin = verticalOffset + dp(8) + avatarSize + dp(4);
+                    }
                     menuLayoutParams.leftMargin = dp(4);
                     menuLayoutParams.rightMargin = dp(4);
 
@@ -555,6 +585,9 @@ public class AvatarPreviewer {
             if (menu != null) {
                 menu.invalidate();
             }
+            if (katInfoScroll != null) {
+                katInfoScroll.invalidate();
+            }
         }
 
         public void setData(Data data) {
@@ -568,15 +601,18 @@ public class AvatarPreviewer {
                 infoLoadTask.load(result -> {
                     if (!recycled) {
                         if (result instanceof TLRPC.UserFull) {
-                            setData(Data.of((TLRPC.User) data.infoLoadTask.argument, (TLRPC.UserFull) result, data.menuItems));
+                            setData(Data.of((TLRPC.User) data.infoLoadTask.argument, (TLRPC.UserFull) result, data.menuItems).withKatInfo(data.kat, data.katDelegate));
+                            if (katInfo != null) {
+                                katInfo.setUserFull((TLRPC.UserFull) result);
+                            }
                         } else if (result instanceof TLRPC.ChatFull) {
-                            setData(Data.of((TLRPC.Chat) data.infoLoadTask.argument, (TLRPC.ChatFull) result, data.menuItems));
+                            setData(Data.of((TLRPC.Chat) data.infoLoadTask.argument, (TLRPC.ChatFull) result, data.menuItems).withKatInfo(data.kat, data.katDelegate));
                         }
                     }
                 });
             }
 
-            avatarView.setImage(UserConfig.selectedAccount, data.videoLocation, data.videoFilter, data.imageLocation, data.imageFilter, data.thumbImageLocation, data.thumbImageFilter, data.thumb, data.parentObject);
+            avatarView.setImage(UserConfig.selectedAccount, data.videoLocation, data.videoFilter, data.imageLocation, data.imageFilter, data.thumbImageLocation, data.thumbImageFilter, katSetInfo(data), data.parentObject);
 
             menu.removeInnerViews();
             for (int i = 0; i < menuItems.length; i++) {
@@ -591,6 +627,49 @@ public class AvatarPreviewer {
             }
 
             setShowing(true);
+        }
+
+        /** Kat: the data under the photo. Returns the photo's placeholder: their initials when there is no photo. */
+        private Drawable katSetInfo(Data data) {
+            if (data.kat == null) {
+                return data.thumb;
+            }
+            final TLRPC.User user = data.parentObject instanceof TLRPC.User ? (TLRPC.User) data.parentObject : null;
+            final TLRPC.Chat chat = data.parentObject instanceof TLRPC.Chat ? (TLRPC.Chat) data.parentObject : null;
+            if (user == null && chat == null) {
+                return data.thumb;
+            }
+            if (katInfo == null) {
+                katInfo = new org.telegram.ui.Components.KatPeerInfoView(getContext(), UserConfig.selectedAccount, data.kat, user, chat, resourcesProvider, null);
+                katInfo.setDelegate(data.katDelegate, () -> avatarView.backupImageView.getImageReceiver().getBitmap());
+                katInfoScroll = new android.widget.ScrollView(getContext());
+                katInfoScroll.setVerticalScrollBarEnabled(false);
+                katInfoScroll.addView(katInfo, new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                katInfoScroll.setBackground(iBlur3Factory.create(katInfoScroll)
+                    .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider))
+                    .setPadding(dp(8))
+                    .setHasPadding(true)
+                    .setRadius(dp(12)));
+                container.addView(katInfoScroll, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+            }
+            katNoPhoto = data.imageLocation == null && data.thumbImageLocation == null;
+            if (!katNoPhoto) {
+                avatarView.setOnClickListener(v -> {
+                    katOnlyPhoto = !katOnlyPhoto;
+                    katInfoScroll.setVisibility(katOnlyPhoto ? GONE : VISIBLE);
+                    container.requestLayout();
+                });
+                return data.thumb;
+            }
+            final org.telegram.ui.Components.AvatarDrawable initials = new org.telegram.ui.Components.AvatarDrawable();
+            if (user != null) {
+                initials.setInfo(UserConfig.selectedAccount, user);
+            } else {
+                initials.setInfo(UserConfig.selectedAccount, chat);
+            }
+            initials.setTextSize(dp(44));
+            initials.setRoundRadius(dp(12));
+            return initials;
         }
 
         private void setShowing(boolean showing) {
@@ -684,7 +763,7 @@ public class AvatarPreviewer {
             radialProgress.setColors(0x42000000, 0x42000000, Color.WHITE, Color.WHITE);
         }
 
-        public void setImage(int currentAccount, ImageLocation mediaLocation, String mediaFilter, ImageLocation imageLocation, String imageFilter, ImageLocation thumbLocation, String thumbFilter, BitmapDrawable thumb, Object parentObject) {
+        public void setImage(int currentAccount, ImageLocation mediaLocation, String mediaFilter, ImageLocation imageLocation, String imageFilter, ImageLocation thumbLocation, String thumbFilter, Drawable thumb, Object parentObject) {
             backupImageView.getImageReceiver().setCurrentAccount(currentAccount);
             backupImageView.getImageReceiver().setImage(mediaLocation, mediaFilter, imageLocation, imageFilter, thumbLocation, thumbFilter, thumb, 0, null, parentObject, 1);
             backupImageView.onNewImageSet();

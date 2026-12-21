@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kat: the widget while it loads -->
+<resources>
+    <color name="kat_widget_skeleton_bg">#FFD5DEE6</color>
+    <color name="kat_widget_skeleton_panel">#FFF3F6F9</color>
+    <color name="kat_widget_skeleton_bar">#FFD3DBE2</color>
+    <color name="kat_widget_skeleton_bubble">#B3FFFFFF</color>
+</resources>

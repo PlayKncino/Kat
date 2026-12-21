@@ -3,6 +3,9 @@ package org.telegram.messenger;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.telegram.utils.recorder.round.RoundVideoSession;
+import org.telegram.utils.settings.SharedSettings;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -19,6 +22,11 @@ public class KatConfig {
     public static final String ID_IN_PROFILES = "id_in_profiles";
     public static final String STATUS_DOTS = "status_dots";
     public static final String ROLE_BADGES = "role_badges";
+    public static final String INFO_ON_PHOTO = "info_on_photo";
+
+    /** Which camera opens to record a round video: the last one used, or always the same. Not a switch, so not in DEFAULTS. */
+    public static final String ROUND_CAMERA = "round_camera";
+    public static final int ROUND_CAMERA_LAST = 0, ROUND_CAMERA_FRONT = 1, ROUND_CAMERA_REAR = 2;
 
     /** Every setting with its default value, in the order they are shown. */
     public static final Map<String, Boolean> DEFAULTS = new LinkedHashMap<>();
@@ -30,6 +38,7 @@ public class KatConfig {
         DEFAULTS.put(ID_IN_PROFILES, true);
         DEFAULTS.put(STATUS_DOTS, true);
         DEFAULTS.put(ROLE_BADGES, true);
+        DEFAULTS.put(INFO_ON_PHOTO, true);
     }
 
     private static volatile SharedPreferences preferences;
@@ -78,6 +87,7 @@ public class KatConfig {
         for (String key : DEFAULTS.keySet()) {
             editor.remove(key);
         }
+        editor.remove(ROUND_CAMERA);
         editor.apply();
         afterChange();
     }
@@ -85,6 +95,25 @@ public class KatConfig {
     /** What has to be redone when several settings change at once. */
     private static void afterChange() {
         KatDefaultChats.refreshAll();
+    }
+
+    public static int getRoundCamera() {
+        return prefs().getInt(ROUND_CAMERA, ROUND_CAMERA_LAST);
+    }
+
+    public static void setRoundCamera(int camera) {
+        if (camera >= ROUND_CAMERA_LAST && camera <= ROUND_CAMERA_REAR) {
+            prefs().edit().putInt(ROUND_CAMERA, camera).apply();
+        }
+    }
+
+    /** The camera a new round video opens with. */
+    public static RoundVideoSession.CameraFacing roundCameraToOpen() {
+        switch (getRoundCamera()) {
+            case ROUND_CAMERA_FRONT: return RoundVideoSession.CameraFacing.FRONT;
+            case ROUND_CAMERA_REAR: return RoundVideoSession.CameraFacing.BACK;
+            default: return SharedSettings.roundVideoLastCamera.get();
+        }
     }
 
     public static boolean isSavedMessagesOnTop() {

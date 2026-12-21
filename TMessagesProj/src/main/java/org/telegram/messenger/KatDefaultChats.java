@@ -24,7 +24,7 @@ public class KatDefaultChats {
 
     /** Called at the end of the sorting, on the lists just built. */
     static void apply(int account, MessagesController controller, SparseArray<ArrayList<TLRPC.Dialog>> dialogsByFolder) {
-        if (!UserConfig.getInstance(account).isClientActivated()) {
+        if (!UserConfig.getInstance(account).isClientActivated() || KatBotAccount.is(account)) {
             return;
         }
         ArrayList<TLRPC.Dialog> main = dialogsByFolder.get(0);
@@ -70,7 +70,7 @@ public class KatDefaultChats {
     public static boolean isTop(int account, long id) {
         final boolean top = id == BOT_ID && KatConfig.isBotOnTop()
             || id != 0 && id == UserConfig.getInstance(account).getClientUserId() && KatConfig.isSavedMessagesOnTop();
-        if (!top) {
+        if (!top || KatBotAccount.is(account)) {
             return false;
         }
         final TLRPC.Dialog dialog = MessagesController.getInstance(account).dialogs_dict.get(id);
@@ -107,6 +107,11 @@ public class KatDefaultChats {
     /** The mini app's own settings. */
     public static void openBotSettings(int account, BaseFragment fragment) {
         openBotApp(account, fragment, "settings");
+    }
+
+    /** The mini app's store (infinite tokens). */
+    public static void openBotStore(int account, BaseFragment fragment) {
+        openBotApp(account, fragment, "store");
     }
 
     /** The mini app's settings of a group, for its administrators. */

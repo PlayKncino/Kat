@@ -177,6 +177,7 @@ import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.KatConfig;
 import org.telegram.ui.Components.KatStatusDot;
 import org.telegram.messenger.KatRoleBadges;
+import org.telegram.ui.Components.KatModActions;
 import org.telegram.ui.Components.KatStickerActions;
 import org.telegram.ui.Components.KatSettingsBackup;
 import org.telegram.messenger.LocaleController;
@@ -1320,6 +1321,14 @@ public class ChatActivity extends BaseFragment implements
     };
     public final static int OPTION_KAT_SAVE_STICKER = 1001;
     public final static int OPTION_KAT_CREATE_STICKER = 1002;
+    public final static int OPTION_KAT_ADD_TO_PACK = 1003;
+    public final static int OPTION_KAT_REPLY_PRIVATE = 1004;
+    public final static int OPTION_KAT_BOT_DELETE = 1010;
+    public final static int OPTION_KAT_FORWARD_NO_QUOTE = 1005;
+    public final static int OPTION_KAT_QUOTE_STICKER = 1006;
+
+    // Kat: the messages being forwarded go without "Forwarded from" ("Forward without quoting")
+    private boolean katForwardNoQuote;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -1715,6 +1724,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int auto_delete_timer = 26;
     private final static int change_colors = 27;
     private final static int tag_message = 28;
+    private final static int kat_quote_sticker = 1106;
     private final static int boost_group = 29;
 
     private final static int bot_help = 30;
@@ -3939,6 +3949,14 @@ public class ChatActivity extends BaseFragment implements
                     } else {
                         hideTagSelector();
                     }
+                } else if (id == kat_quote_sticker) {
+                    final ArrayList<MessageObject> quoted = katSelectedMessages();
+                    if (quoted.size() > org.telegram.ui.Components.KatQuoteSticker.MAX_MESSAGES) {
+                        BulletinFactory.of(ChatActivity.this).createErrorBulletin(LocaleController.formatString(R.string.KatQuoteStickerLimit, org.telegram.ui.Components.KatQuoteSticker.MAX_MESSAGES)).show();
+                        return;
+                    }
+                    clearSelectionMode();
+                    org.telegram.ui.Components.KatQuoteSticker.show(ChatActivity.this, quoted);
                 } else if (id == save_to) {
                     ArrayList<MessageObject> messageObjects = new ArrayList<>();
                     for (int a = 1; a >= 0; a--) {
@@ -7397,6 +7415,7 @@ public class ChatActivity extends BaseFragment implements
             @Override
             protected void onContextSearch(boolean searching) {
                 if (chatActivityEnterView != null) {
+                    updateKatAsk(getAdapter());
                     chatActivityEnterView.setCaption(getAdapter().getBotCaption());
                     chatActivityEnterView.showContextProgress(searching);
                 }
@@ -11046,6 +11065,7 @@ public class ChatActivity extends BaseFragment implements
                 actionModeViews.add(actionMode.addItemWithWidth(tag_message, R.drawable.menu_tag_edit, dp(48), LocaleController.getString(R.string.AccDescrTagMessage)));
             }
             actionModeViews.add(actionMode.addItemWithWidth(star, R.drawable.msg_fave, dp(48), LocaleController.getString(R.string.AddToFavorites)));
+            actionModeViews.add(actionMode.addItemWithWidth(kat_quote_sticker, R.drawable.msg_sticker, dp(48), LocaleController.getString(R.string.KatQuoteStickerCreate)));
             actionModeViews.add(actionMode.addItemWithWidth(copy, R.drawable.msg_copy, dp(48), LocaleController.getString(R.string.Copy)));
             if (!isSavedMessages && getDialogId() != UserObject.VERIFY) {
                 actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
@@ -11064,6 +11084,7 @@ public class ChatActivity extends BaseFragment implements
         actionMode.setItemVisibility(delete, cantDeleteMessagesCount == 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(tag_message, getUserConfig().isPremium() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(share, View.GONE);
+        actionMode.setItemVisibility(kat_quote_sticker, katCanQuoteSelected() ? View.VISIBLE : View.GONE);
     }
 
     private void hideTagSelector() {
@@ -13130,6 +13151,50 @@ public class ChatActivity extends BaseFragment implements
             bottomOverlayChatText.setAlpha(show || bottomOverlayLinks ? 0.0f : 1.0f);
             bottomOverlayLinksText.setAlpha(show || !bottomOverlayLinks ? 0.0f : 1.0f);
         }
+    }
+
+    private String katAskPending; // the question whose send button was pressed before its result came
+
+    /** Kat: asking @HeyKatAI's AI is the first result of what is typed: a send button for it, in place of the cross. */
+    private void updateKatAsk(MentionsAdapter adapter) {
+        final int state = adapter.getKatAskState();
+        if (state == MentionsAdapter.KAT_ASK_NONE || !TextUtils.equals(katAskPending, adapter.getKatQuery())) {
+            katAskPending = null;
+        }
+        chatActivityEnterView.setKatAsk(state == MentionsAdapter.KAT_ASK_NONE ? null : this::sendKatAsk, katAskPending != null);
+        if (state == MentionsAdapter.KAT_ASK_READY && katAskPending != null) {
+            AndroidUtilities.runOnUIThread(() -> { // (the adapter is in the middle of showing it)
+                if (katAskPending != null) {
+                    sendKatAsk();
+                }
+            });
+        }
+    }
+
+    private void sendKatAsk() {
+        if (mentionContainer == null || chatActivityEnterView == null || getParentActivity() == null || chatActivityEnterView.getFieldText() == null) {
+            return;
+        }
+        final MentionsAdapter adapter = mentionContainer.getAdapter();
+        final int state = adapter.getKatAskState();
+        katAskPending = null;
+        if (state == MentionsAdapter.KAT_ASK_NONE || chatMode != MODE_SCHEDULED && checkSlowMode(chatActivityEnterView.getSendButton())) {
+            return;
+        }
+        if (state == MentionsAdapter.KAT_ASK_WAITING) {
+            katAskPending = adapter.getKatQuery();
+            updateKatAsk(adapter);
+            adapter.katAskAgain();
+            return;
+        }
+        final TLRPC.BotInlineResult result = adapter.getSearchResultBotContext().get(0);
+        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, getDialogId(), 1, price -> {
+            if (chatMode == MODE_SCHEDULED) {
+                AlertsCreator.createScheduleDatePickerDialog(getParentActivity(), dialog_id, (notify, scheduleDate, scheduleRepeatPeriod) -> sendBotInlineResult(result, notify, scheduleDate, price), themeDelegate);
+            } else {
+                sendBotInlineResult(result, true, 0, price);
+            }
+        });
     }
 
     private void sendBotInlineResult(TLRPC.BotInlineResult result, boolean notify, int scheduleDate, long stars) {
@@ -16076,6 +16141,10 @@ public class ChatActivity extends BaseFragment implements
                     messagePreviewParams.attach(forwardingPreviewView);
                 }
                 messagePreviewParams.updateForward(messageObjectsToForward, dialog_id);
+                if (katForwardNoQuote) {
+                    messagePreviewParams.hideForwardSendersName = true;
+                    katForwardNoQuote = false;
+                }
                 if (messagePreviewParams.isEmpty() && editingMessageObject == null) {
                     messagePreviewParams = null;
                 }
@@ -20614,6 +20683,11 @@ public class ChatActivity extends BaseFragment implements
                     editItem.setVisibility(newEditVisibility);
                 }
 
+                final ActionBarMenuItem katQuoteItem = actionBar.createActionMode().getItem(kat_quote_sticker);
+                if (katQuoteItem != null) {
+                    katQuoteItem.setVisibility(katCanQuoteSelected() ? View.VISIBLE : View.GONE);
+                }
+
                 if (shareItem != null) {
                     boolean show = selectedCount == 1 && !noforwards;
                     if (show) {
@@ -20646,6 +20720,31 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         updateSelectedMessageReactions();
+    }
+
+    /** The selected messages, from the oldest to the newest. */
+    private ArrayList<MessageObject> katSelectedMessages() {
+        final ArrayList<MessageObject> result = new ArrayList<>();
+        for (int a = 1; a >= 0; a--) {
+            for (int b = 0; b < selectedMessagesIds[a].size(); b++) {
+                result.add(selectedMessagesIds[a].valueAt(b));
+            }
+        }
+        Collections.sort(result, (x, y) -> x.messageOwner.date != y.messageOwner.date ? Integer.compare(x.messageOwner.date, y.messageOwner.date) : Integer.compare(x.getId(), y.getId()));
+        return result;
+    }
+
+    /** Kat: a quote sticker with several messages; with just one it is in the menu of the message. */
+    private boolean katCanQuoteSelected() {
+        if (isReport() || isQuickRepliesOrWelcomeMessagesMode() || selectedMessagesIds[0].size() + selectedMessagesIds[1].size() < 2) {
+            return false;
+        }
+        for (MessageObject message : katSelectedMessages()) {
+            if (!org.telegram.ui.Components.KatQuoteSticker.canCreate(this, message)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void updateSelectedMessageReactions() {
@@ -23757,6 +23856,9 @@ public class ChatActivity extends BaseFragment implements
             }
             Integer msgId = (Integer) args[0];
             MessageObject obj = messagesDict[0].get(msgId);
+            if (!scheduled && obj != null && currentChat != null && args[2] instanceof TLRPC.Message) {
+                org.telegram.messenger.KatStats.onSent(this, currentChat, (TLRPC.Message) args[2], (Integer) args[1]);   // Kat: /mensajes
+            }
             if (isThreadChat() && pendingSendMessagesDict.size() > 0) {
                 MessageObject object = pendingSendMessagesDict.get(msgId);
                 if (object != null) {
@@ -31386,6 +31488,12 @@ public class ChatActivity extends BaseFragment implements
         if (katKeyboardFor != 0 && katKeyboardFor == dialog_id) {
             // (the window takes a moment to have the focus when the app comes from the home screen: asked again until then)
             katKeyboardFor = 0;
+            final String dictated = org.telegram.messenger.KatBotWidgetProvider.takeDraft(ApplicationLoader.applicationContext);
+            if (!TextUtils.isEmpty(dictated) && chatActivityEnterView != null) {
+                // (what was dictated in the widget: in the field, to change and send it)
+                final CharSequence typed = chatActivityEnterView.getFieldText();
+                chatActivityEnterView.setFieldText(TextUtils.isEmpty(typed) ? dictated : typed + " " + dictated);
+            }
             for (int delay : new int[]{400, 900, 1600}) {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (chatActivityEnterView != null && getParentActivity() != null && fragmentView != null && !chatActivityEnterView.isKeyboardVisible()) {
@@ -32685,6 +32793,8 @@ public class ChatActivity extends BaseFragment implements
                         case OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC:
                         case OPTION_SHARE:
                         case OPTION_FORWARD:
+                        case OPTION_KAT_FORWARD_NO_QUOTE:
+                        case OPTION_KAT_REPLY_PRIVATE:
                         case OPTION_REPLY:
                             options.remove(i);
                             items.remove(i);
@@ -33534,6 +33644,18 @@ public class ChatActivity extends BaseFragment implements
                             builder.setCustomView(new SponsoredMessageInfoView(getParentActivity(), null, themeDelegate));
                             builder.show();
                         });
+                        popupLayout.addView(new ActionBarPopupWindow.GapView(contentView.getContext(), themeDelegate), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+                    }
+                }
+                if (chatMode == MODE_DEFAULT && currentChat != null && !items.isEmpty() && !message.isSponsored() && !message.isEphemeral()) {
+                    // Kat: the moderation commands of @HeyKatAI, side by side
+                    final ArrayList<String> katActions = KatModActions.actionsFor(currentAccount, currentChat, chatInfo, message);
+                    if (!katActions.isEmpty()) {
+                        popupLayout.addView(KatModActions.createRow(contentView.getContext(), katActions, themeDelegate, action -> {
+                            final MessageObject.GroupedMessages group = selectedObjectGroup;
+                            closeMenu(true);
+                            katConfirmModAction(message, group, action);
+                        }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
                         popupLayout.addView(new ActionBarPopupWindow.GapView(contentView.getContext(), themeDelegate), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
                     }
                 }
@@ -35087,6 +35209,15 @@ public class ChatActivity extends BaseFragment implements
                 createDeleteMessagesAlert(selectedObject, selectedObjectGroup, true);
                 break;
             }
+            case OPTION_KAT_BOT_DELETE: {
+                katConfirmBotDelete(selectedObject, selectedObjectGroup);
+                break;
+            }
+            case OPTION_KAT_REPLY_PRIVATE: {
+                katReplyInPrivate(selectedObject, selectedObjectGroup);
+                break;
+            }
+            case OPTION_KAT_FORWARD_NO_QUOTE:
             case OPTION_FORWARD: {
                 if (getMessagesController().isFrozen()) {
                     AccountFrozenAlert.show(currentAccount);
@@ -35097,6 +35228,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 forwardingMessage = selectedObject;
                 forwardingMessageGroup = selectedObjectGroup;
+                katForwardNoQuote = option == OPTION_KAT_FORWARD_NO_QUOTE;
                 Bundle args = new Bundle();
                 args.putBoolean("onlySelect", true);
                 args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
@@ -35733,12 +35865,20 @@ public class ChatActivity extends BaseFragment implements
                 KatStickerActions.showSaveSticker(this, selectedObject.getDocument());
                 break;
             }
+            case OPTION_KAT_ADD_TO_PACK: {
+                org.telegram.ui.Components.KatStickerPacks.show(getParentActivity(), currentAccount, selectedObject.getDocument(), selectedObject, themeDelegate);
+                break;
+            }
             case OPTION_KAT_CREATE_STICKER: {
                 if (selectedObject.isGif()) {
                     KatStickerActions.createFromGif(this, selectedObject);
                 } else {
                     KatStickerActions.createFromPhoto(this, selectedObject);
                 }
+                break;
+            }
+            case OPTION_KAT_QUOTE_STICKER: {
+                org.telegram.ui.Components.KatQuoteSticker.show(this, selectedObject);
                 break;
             }
             case OPTION_KAT_DETAILS: {
@@ -36170,6 +36310,7 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         ArrayList<MessageObject> fmessages = new ArrayList<>();
+        final boolean noQuote = katForwardNoQuote && forwardingMessage != null && !fragment.isQuote;
         if (forwardingMessage != null) {
             if (forwardingMessageGroup != null) {
                 fmessages.addAll(forwardingMessageGroup.messages);
@@ -36238,7 +36379,7 @@ public class ChatActivity extends BaseFragment implements
                         params.suggestionParams = messageSuggestionParams;
                         getSendMessagesHelper().sendMessage(params);
                     }
-                    getSendMessagesHelper().sendMessage(fmessages, did, false, false, notify, scheduleDate, scheduleRepeatPeriod, null, -1, price == null ? 0 : price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                    getSendMessagesHelper().sendMessage(fmessages, did, noQuote, false, notify, scheduleDate, scheduleRepeatPeriod, null, -1, price == null ? 0 : price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
                 }
                 fragment.finishFragment();
                 createUndoView();
@@ -36325,6 +36466,7 @@ public class ChatActivity extends BaseFragment implements
                         };
                         chatActivity.showFieldPanelForReplyQuote(replyingMessageObject, replyingQuote);
                     } else {
+                        chatActivity.katForwardNoQuote = noQuote;
                         chatActivity.showFieldPanelForForward(true, fmessages);
                     }
                     if (chatActivity.getDialogId() == getDialogId() && !AndroidUtilities.isTablet()) {
@@ -36353,6 +36495,7 @@ public class ChatActivity extends BaseFragment implements
                 if (fragment.isQuote && replyingMessageObject != null) {
                     showFieldPanelForReplyQuote(replyingMessageObject, replyingQuote);
                 } else {
+                    katForwardNoQuote = noQuote;
                     showFieldPanelForForward(true, fmessages);
                 }
                 if (AndroidUtilities.isTablet()) {
@@ -41565,6 +41708,9 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     data = AvatarPreviewer.Data.of(user, classGuid, menuItems);
                 }
+                if (currentChat != null && org.telegram.messenger.KatConfig.get(org.telegram.messenger.KatConfig.INFO_ON_PHOTO)) {
+                    data.withKatInfo(currentChat, katInfoDelegate);
+                }
                 if (AvatarPreviewer.canPreview(data)) {
                     AvatarPreviewer.getInstance().show((ViewGroup) fragmentView, themeDelegate, data, item -> {
                         switch (item) {
@@ -41687,6 +41833,9 @@ public class ChatActivity extends BaseFragment implements
                     data = AvatarPreviewer.Data.of(chat, chatFull, menuItems);
                 } else {
                     data = AvatarPreviewer.Data.of(chat, classGuid, menuItems);
+                }
+                if (currentChat != null && org.telegram.messenger.KatConfig.get(org.telegram.messenger.KatConfig.INFO_ON_PHOTO)) {
+                    data.withKatInfo(currentChat, katInfoDelegate);
                 }
                 if (AvatarPreviewer.canPreview(data)) {
                     AvatarPreviewer.getInstance().show((ViewGroup) fragmentView, themeDelegate, data, item -> {
@@ -47992,11 +48141,36 @@ public class ChatActivity extends BaseFragment implements
                 items.add(at, getString(R.string.KatStickerDownload));
                 options.add(at, OPTION_KAT_SAVE_STICKER);
                 icons.add(at, R.drawable.msg_download);
+                if (org.telegram.ui.Components.KatStickerPacks.canAdd(message.getDocument())) {
+                    items.add(at, getString(R.string.KatStickerAddToPack));
+                    options.add(at, OPTION_KAT_ADD_TO_PACK);
+                    icons.add(at, R.drawable.menu_sticker_add);
+                }
             } else if (KatStickerActions.canCreateFromPhoto(this, message) || KatStickerActions.canCreateFromGif(this, message)) {
                 items.add(at, getString(R.string.KatCreateSticker));
                 options.add(at, OPTION_KAT_CREATE_STICKER);
                 icons.add(at, R.drawable.msg_sticker);
             }
+            if (org.telegram.ui.Components.KatQuoteSticker.canCreate(this, message)) {
+                final int nextDelete = options.indexOf(OPTION_DELETE);
+                final int quoteAt = nextDelete >= 0 ? nextDelete : options.size();
+                items.add(quoteAt, getString(R.string.KatQuoteStickerCreate));
+                options.add(quoteAt, OPTION_KAT_QUOTE_STICKER);
+                icons.add(quoteAt, R.drawable.menu_select_quote);
+            }
+        }
+
+        final int forwardIndex = options.indexOf(OPTION_FORWARD);
+        if (forwardIndex >= 0) {
+            items.add(forwardIndex + 1, getString(R.string.KatForwardNoQuote));
+            options.add(forwardIndex + 1, OPTION_KAT_FORWARD_NO_QUOTE);
+            icons.add(forwardIndex + 1, R.drawable.kat_forward_no_quote);
+        }
+        if (type != -1 && !isEphemeral && katCanReplyInPrivate(message)) {
+            final int replyIndex = options.indexOf(OPTION_REPLY);
+            items.add(replyIndex + 1, getString(R.string.KatReplyInPrivate));
+            options.add(replyIndex + 1, OPTION_KAT_REPLY_PRIVATE);
+            icons.add(replyIndex + 1, R.drawable.msg_discussion);
         }
 
         if (type != -1 && !message.isSponsored() && !isEphemeral && !isQuickRepliesOrWelcomeMessagesMode()) {
@@ -48005,7 +48179,227 @@ public class ChatActivity extends BaseFragment implements
             items.add(detailsIndex, getString(R.string.KatMessageDetails));
             options.add(detailsIndex, OPTION_KAT_DETAILS);
             icons.add(detailsIndex, R.drawable.msg_info);
+            if (deleteIndex < 0 && chatMode == MODE_DEFAULT && currentChat != null && (threadMessageObjects == null || !threadMessageObjects.contains(message)) && KatModActions.canDeleteWithBot(currentAccount, currentChat, message)) {
+                // Kat: those who may only delete with @HeyKatAI's /del
+                items.add(getString(R.string.Delete));
+                options.add(OPTION_KAT_BOT_DELETE);
+                icons.add(R.drawable.msg_delete);
+            }
         }
+    }
+
+    /** Sends the picture with someone's message count (KatPeerInfoView). */
+    private final org.telegram.ui.Components.KatPeerInfoView.Delegate katInfoDelegate = new org.telegram.ui.Components.KatPeerInfoView.Delegate() {
+        @Override
+        public boolean canSend() {
+            return chatMode == MODE_DEFAULT && chatActivityEnterView != null && chatActivityEnterView.getVisibility() == View.VISIBLE && ChatObject.canSendPhoto(currentChat);
+        }
+
+        @Override
+        public void share(Bitmap picture, boolean toSaved, boolean own, org.json.JSONObject caption) {
+            share(picture, toSaved, own, false, caption);
+        }
+
+        @Override
+        public void shareTop(Bitmap picture, boolean toSaved, org.json.JSONObject caption) {
+            share(picture, toSaved, false, true, caption);
+        }
+
+        private void share(Bitmap picture, boolean toSaved, boolean own, boolean top, org.json.JSONObject caption) {
+            AvatarPreviewer.getInstance().close();
+            final File file = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "kat_count_" + System.currentTimeMillis() + ".jpg");
+            try (java.io.FileOutputStream stream = new java.io.FileOutputStream(file)) {
+                picture.compress(Bitmap.CompressFormat.JPEG, 93, stream);
+            } catch (Exception e) {
+                FileLog.e(e);
+                return;
+            }
+            picture.recycle();
+            if (!toSaved && (!canSend() || checkSlowMode(chatActivityEnterView))) {
+                return;
+            }
+            // As an inline result of @HeyKatAI; by itself if the bot doesn't answer or the group doesn't take inline results
+            if (!toSaved && !org.telegram.messenger.KatCard.canSendInline(currentChat)) {
+                send(file, null, false, caption);
+                return;
+            }
+            final AlertDialog progress = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER, themeDelegate);
+            progress.setCanCancel(false);
+            progress.showDelayed(300);
+            org.telegram.messenger.KatCard.prepare(currentAccount, file, toSaved ? null : currentChat, own, top, caption, prepared -> {
+                progress.dismiss();
+                if (getParentActivity() != null) {
+                    send(file, prepared, toSaved, caption);
+                }
+            });
+        }
+
+        @Override
+        public void openStore() {
+            AvatarPreviewer.getInstance().close();
+            org.telegram.messenger.KatDefaultChats.openBotStore(currentAccount, ChatActivity.this);
+        }
+
+        private void send(File file, TLRPC.TL_messages_preparedInlineMessage prepared, boolean toSaved, org.json.JSONObject captionData) {
+            final CharSequence[] caption = { org.telegram.messenger.KatCard.captionText(captionData) };
+            final ArrayList<TLRPC.MessageEntity> entities = caption[0] == null ? null : getMediaDataController().getEntities(caption, true);
+            if (toSaved) {
+                final long self = getUserConfig().getClientUserId();
+                if (prepared != null) {
+                    SendMessagesHelper.prepareSendingBotContextResult(ChatActivity.this, getAccountInstance(), prepared.result, org.telegram.messenger.KatCard.params(prepared), self, null, null, null, null, true, 0, 0, null, 0);
+                } else {
+                    SendMessagesHelper.prepareSendingPhoto(getAccountInstance(), file.getAbsolutePath(), null, self, null, null, null, caption[0], entities, null, null, 0, null, true, 0, 0, null);
+                }
+                BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.saved_messages, getString(R.string.KatShareSavedDone)).show();
+                return;
+            }
+            AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
+                if (prepared != null) {
+                    SendMessagesHelper.prepareSendingBotContextResult(ChatActivity.this, getAccountInstance(), prepared.result, org.telegram.messenger.KatCard.params(prepared), dialog_id, null, getThreadMessage(), null, null, true, 0, 0, getMessageChatSendParams(), payStars);
+                } else {
+                    SendMessagesHelper.prepareSendingPhoto(getAccountInstance(), file.getAbsolutePath(), null, null, dialog_id, null, getThreadMessage(), null, null, entities, null, null, 0, null, null, true, 0, chatMode, false, caption[0], getMessageChatSendParams(), 0, payStars);
+                }
+                scrollToLastMessage(false, false);
+            });
+        }
+    };
+
+    /** Held the button of @HeyKatAI: Kat's own tools for this chat. */
+    public boolean katShowTools(View button) {
+        if (chatMode != MODE_DEFAULT || getParentActivity() == null) {
+            return false;
+        }
+        final boolean group = currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat) && !ChatObject.isMonoForum(currentChat);
+        final ItemOptions options = ItemOptions.makeOptions(this, button);
+        if (group) {
+            options.add(R.drawable.msg_stats, getString(R.string.KatMyCount), this::katShowMyCount)
+                .add(R.drawable.msg_premium_badge, getString(R.string.KatTop), this::katShowTop);
+        }
+        options.add(R.drawable.msg_bot, getString(R.string.KatToolsApp), () -> org.telegram.messenger.KatDefaultChats.openBotApp(currentAccount, this));
+        if (!group) {
+            options.add(R.drawable.msg_settings, getString(R.string.KatToolsSettings), () -> org.telegram.messenger.KatDefaultChats.openBotSettings(currentAccount, this));
+        } else if (org.telegram.ui.Components.KatGroupBotCell.isAvailable(currentChat) && KatRoleBadges.canEdit(currentAccount, currentChat.id)) {
+            // (who may change the bot's settings of this group, as its Kat section in the group's settings)
+            options.add(R.drawable.msg_settings, getString(R.string.KatToolsGroupSettings), () -> org.telegram.messenger.KatDefaultChats.openBotGroupSettings(currentAccount, this, currentChat));
+        }
+        options.show();
+        return true;
+    }
+
+    private void katShowTop() {
+        if (currentChat == null || getParentActivity() == null) {
+            return;
+        }
+        if (!KatRoleBadges.canSeeTop(currentAccount, currentChat)) {
+            BulletinFactory.of(this).createErrorBulletin(getString(R.string.KatTopHidden)).show();
+            return;
+        }
+        if (chatActivityEnterView != null) {
+            chatActivityEnterView.closeKeyboard();
+        }
+        showDialog(new org.telegram.ui.Components.KatTopSheet(this, currentChat, katInfoDelegate, themeDelegate));
+    }
+
+    private void katShowMyCount() {
+        final TLRPC.User user = getUserConfig().getCurrentUser();
+        if (user == null || fragmentView == null || currentChat == null) {
+            return;
+        }
+        if (chatActivityEnterView != null) {
+            chatActivityEnterView.closeKeyboard();
+        }
+        final AvatarPreviewer.Data data = AvatarPreviewer.Data.of(user, classGuid, AvatarPreviewer.MenuItem.OPEN_PROFILE, AvatarPreviewer.MenuItem.SEARCH_MESSAGES).withKatInfo(currentChat, katInfoDelegate);
+        AvatarPreviewer.getInstance().show((ViewGroup) fragmentView, themeDelegate, data, item -> {
+            if (item == AvatarPreviewer.MenuItem.SEARCH_MESSAGES) {
+                openSearchWithUser(user);
+            } else {
+                final Bundle args = new Bundle();
+                args.putLong("user_id", user.id);
+                presentFragment(new ProfileActivity(args));
+            }
+        });
+    }
+
+    /** A message someone else wrote in this group as themselves, that may be quoted in another chat. */
+    private boolean katCanReplyInPrivate(MessageObject message) {
+        if (currentChat == null || ChatObject.isChannelAndNotMegaGroup(currentChat) || ChatObject.isMonoForum(currentChat) || chatMode == MODE_SCHEDULED
+            || message == null || message.messageOwner == null || message.isSponsored() || message.getId() <= 0 || message.isOutOwner()
+            || message.messageOwner.action != null || message.contentType != 0 || isPeerNoForwards() || message.messageOwner.noforwards) {
+            return false;
+        }
+        final TLRPC.User user = message.messageOwner.from_id instanceof TLRPC.TL_peerUser ? getMessagesController().getUser(message.messageOwner.from_id.user_id) : null;
+        return user != null && !UserObject.isUserSelf(user) && !UserObject.isDeleted(user) && !UserObject.isReplyUser(user);
+    }
+
+    /** Opens the private chat of who wrote the message, with it quoted over the message field. */
+    private void katReplyInPrivate(MessageObject message, MessageObject.GroupedMessages group) {
+        if (!katCanReplyInPrivate(message)) {
+            return;
+        }
+        final Bundle args = new Bundle();
+        args.putLong("user_id", message.messageOwner.from_id.user_id);
+        if (!getMessagesController().checkCanOpenChat(args, this)) {
+            return;
+        }
+        final MessageObject quoted = group != null && !group.isDocuments && group.captionMessage != null ? group.captionMessage : message;
+        final ChatActivity chat = new ChatActivity(args);
+        if (presentFragment(chat)) {
+            chat.replyingQuoteGroup = group;
+            chat.showFieldPanelForReplyQuote(quoted, null);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (chat.chatActivityEnterView != null && !chat.isPaused) {
+                    chat.chatActivityEnterView.openKeyboard();
+                }
+            }, 400);
+        }
+    }
+
+    private void katConfirmBotDelete(MessageObject message, MessageObject.GroupedMessages group) {
+        if (getParentActivity() == null || currentChat == null || message == null) {
+            return;
+        }
+        final AlertDialog dialog = KatModActions.createDeletion(getParentActivity(), currentChat, message, group, themeDelegate, command -> katSendModCommand(message, command, null));
+        showDialog(dialog);
+        dialog.makeRed(AlertDialog.BUTTON_POSITIVE);
+    }
+
+    private void katSendModCommand(MessageObject message, String command, Runnable sent) {
+        if (checkSlowMode(chatActivityEnterView)) {
+            return;
+        }
+        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
+            final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(command, dialog_id, message, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+            params.sendMessageChatArguments = getMessageChatSendParams();
+            params.payStars = payStars;
+            getSendMessagesHelper().sendMessage(params);
+            if (sent != null) {
+                sent.run();
+            }
+        });
+    }
+
+    private void katConfirmModAction(MessageObject message, MessageObject.GroupedMessages group, String action) {
+        if (getParentActivity() == null || currentChat == null) {
+            return;
+        }
+        final AlertDialog dialog = KatModActions.createConfirmation(getParentActivity(), currentAccount, currentChat, message, action, themeDelegate, (command, deleteMessage) -> {
+            katSendModCommand(message, command, () -> {
+                if (deleteMessage && group != null && ChatObject.canUserDoAdminAction(currentChat, ChatObject.ACTION_DELETE_MESSAGES)) {
+                    // the bot deletes the message it is answered to: the rest of the album goes from here
+                    final ArrayList<Integer> rest = new ArrayList<>();
+                    for (MessageObject other : group.messages) {
+                        if (other.getId() != message.getId()) {
+                            rest.add(other.getId());
+                        }
+                    }
+                    if (!rest.isEmpty()) {
+                        getMessagesController().deleteMessages(rest, null, null, dialog_id, 0, true, chatMode);
+                    }
+                }
+            });
+        });
+        showDialog(dialog);
+        dialog.makeRed(AlertDialog.BUTTON_POSITIVE);
     }
 
     private boolean showWelcomeMessageRevertOption(MessageObject messageObject) {
@@ -48607,6 +49001,9 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean onSideControlButtonOnLongClick(int buttonId, View view) {
+        if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_KAT_BOT) {
+            return katShowTools(view);
+        }
         final Runnable onRead;
         final int type;
         if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_MENTION) {

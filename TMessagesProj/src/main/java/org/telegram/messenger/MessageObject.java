@@ -402,6 +402,8 @@ public class MessageObject {
             " . "
     };
     public boolean isRepostPreview;
+    /** Kat: drawn only to make a quote sticker (KatQuoteSticker): as incoming, without time or buttons. */
+    public boolean katQuote;
     public boolean isRepostVideoPreview;
     public boolean business;
     public boolean forceAvatar;
@@ -652,7 +654,7 @@ public class MessageObject {
     }
 
     public boolean hasMediaSpoilers() {
-        return !isRepostPreview && (messageOwner.media != null && messageOwner.media.spoiler || needDrawBluredPreview()) || isHiddenSensitive();
+        return (!isRepostPreview || katQuote) && (messageOwner.media != null && messageOwner.media.spoiler || needDrawBluredPreview()) || isHiddenSensitive();
     }
 
     public Boolean isSensitiveCached;
@@ -6669,6 +6671,31 @@ public class MessageObject {
                     return out;
                 }
             }
+        } else if (text instanceof TL_iv.textDate) {
+            // Kat: dates were left out of the previews; shown in their format, as in plain messages
+            formatRichText(text.text, isOut, photoViewer, maxLength, out, 0);
+            if (out.length() > start) {
+                final TL_iv.textDate date = (TL_iv.textDate) text;
+                final TLRPC.TL_messageEntityFormattedDate entity = new TLRPC.TL_messageEntityFormattedDate();
+                entity.flags = date.flags;
+                entity.date = date.date;
+                entity.applyFlags();
+                if (entity.flags != 0) {
+                    final String original = out.subSequence(start, out.length()).toString();
+                    out.replace(start, out.length(), LocaleController.formatEntityFormattedDate(entity));
+                    final TextStyleSpan.TextStyleRun run = new TextStyleSpan.TextStyleRun();
+                    run.flags = flags;
+                    out.setSpan(FormattedDateSpan.ofApplied(original, run, entity), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+        } else if (text instanceof TL_iv.textCustomEmoji) {
+            if (((TL_iv.textCustomEmoji) text).alt != null) {
+                out.append(((TL_iv.textCustomEmoji) text).alt);
+            }
+        } else if (text.text != null) {
+            // (Kat: mentions, hashtags, marked text… were left out too)
+            formatRichText(text.text, isOut, photoViewer, maxLength, out, flags);
+            return out;
         }
         if (out.length() > start && flags != 0) {
             final TextStyleSpan.TextStyleRun run = new TextStyleSpan.TextStyleRun();
@@ -8746,7 +8773,7 @@ public class MessageObject {
     }
 
     private int getParentWidth() {
-        if (preview && parentWidth > 0)
+        if ((preview || katQuote) && parentWidth > 0)
             return parentWidth;
         if (AndroidUtilities.isTablet())
             return type == TYPE_ARTICLE ? getTabletChatWidth() : AndroidUtilities.getMinTabletSide();
@@ -9076,7 +9103,7 @@ public class MessageObject {
             return;
         }
 
-        if (isRepostPreview) {
+        if (isRepostPreview && !katQuote) {
             int maxLines = 22;
             if (type != MessageObject.TYPE_TEXT) {
                 maxLines = hasValidGroupId() ? 7 : 12;
@@ -9561,7 +9588,7 @@ public class MessageObject {
                 FileLog.e(e);
                 return;
             }
-            if (messageObject != null && messageObject.isRepostPreview) {
+            if (messageObject != null && messageObject.isRepostPreview && !messageObject.katQuote) {
                 int maxLines = 22;
                 if (messageObject.type != MessageObject.TYPE_TEXT) {
                     maxLines = messageObject.hasValidGroupId() ? 7 : 12;
@@ -9916,6 +9943,9 @@ public class MessageObject {
 
     public Boolean isOutOwnerCached;
     public boolean isOutOwner() {
+        if (katQuote) {
+            return false;
+        }
         if (previewForward) {
             return true;
         }
@@ -10420,6 +10450,9 @@ public class MessageObject {
     private byte agentBotDialog; // 0 unknown, 1 no, 2 yes
 
     public boolean isCompactMode() {
+        if (katQuote) {
+            return false;
+        }
         if (SharedConfig.compactMode) {
             return true;
         }

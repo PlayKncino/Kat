@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kat: the messages' place while they load: empty bubbles (they pulse: kat_widget_pulse, run by a ViewFlipper) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="bottom"
+    android:orientation="vertical"
+    android:paddingBottom="8dp"
+    android:paddingLeft="10dp"
+    android:paddingRight="10dp">
+
+    <ImageView
+        android:layout_width="150dp"
+        android:layout_height="38dp"
+        android:layout_gravity="left"
+        android:layout_marginTop="8dp"
+        android:scaleType="fitXY"
+        android:src="@drawable/kat_widget_skeleton_in" />
+
+    <ImageView
+        android:layout_width="130dp"
+        android:layout_height="38dp"
+        android:layout_gravity="right"
+        android:layout_marginTop="8dp"
+        android:scaleType="fitXY"
+        android:src="@drawable/kat_widget_skeleton_out" />
+
+    <ImageView
+        android:layout_width="220dp"
+        android:layout_height="64dp"
+        android:layout_gravity="left"
+        android:layout_marginTop="8dp"
+        android:scaleType="fitXY"
+        android:src="@drawable/kat_widget_skeleton_in" />
+</LinearLayout>

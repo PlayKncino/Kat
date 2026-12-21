@@ -4,11 +4,24 @@ import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.QuoteSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StrikethroughSpan;
+import android.text.style.StyleSpan;
+import android.text.style.TypefaceSpan;
+import android.text.style.UnderlineSpan;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.util.ArrayList;
@@ -39,6 +52,117 @@ class KatBotWidgetFactory implements RemoteViewsService.RemoteViewsFactory, Noti
         this.context = context;
     }
 
+    private static int retries;
+
+    /** Nothing known yet of the chat: the widget shows its skeleton instead of "no messages". */
+    static volatile boolean loading = true;
+
+    /** What the bot is writing now (its live draft), or null. */
+    static volatile MessageObject draft;
+    /** Waiting for the bot's answer: the widget shows that it's thinking. */
+    static volatile boolean waiting;
+    static final int WAIT_SECONDS = 30;
+
+    private CharSequence thinking;   // (the last row: the bot's draft, or "Thinking"; null if there's none)
+    private int animateId;           // (the message that has just come: it slides in)
+    private boolean animateThinking;
+    private static final Runnable endWait = () -> KatBotWidgetProvider.refreshAll(ApplicationLoader.applicationContext);
+
+    // After the list changes: what is new in it, and whether the bot owes an answer (for 30 seconds at most)
+    private void update(ArrayList<MessageObject> before) {
+        animateId = 0;
+        final MessageObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
+        if (last != null && !before.isEmpty()) {
+            boolean known = false;
+            for (MessageObject m : before) {
+                // (a message sent from here gets its final id later: it's the same one)
+                known |= m.getId() == last.getId() || last.isOutOwner() && m.isOutOwner() && m.getId() < 0;
+            }
+            if (!known) {
+                animateId = last.getId();
+            }
+        }
+        final boolean had = thinking != null;
+        thinking = null;
+        boolean wait = false;
+        if (last != null && last.isOutOwner() && !last.isSendError()) {
+            final int left = WAIT_SECONDS - (ConnectionsManager.getInstance(account).getCurrentTime() - last.messageOwner.date);
+            final MessageObject live = draft;
+            if (left > 0 || live != null) {
+                wait = true;
+                String text = live != null ? textOf(live, false).toString().trim() : "";
+                while (text.endsWith(".") || text.endsWith("…")) {
+                    text = text.substring(0, text.length() - 1);
+                }
+                thinking = TextUtils.isEmpty(text) ? LocaleController.getString(R.string.KatBotWidgetThinking) : text;
+                AndroidUtilities.cancelRunOnUIThread(endWait);
+                AndroidUtilities.runOnUIThread(endWait, Math.max(2, left + 1) * 1000L);
+            }
+        }
+        waiting = wait;
+        animateThinking = wait && !had;
+    }
+
+    /** Everything in the list, for the widget's own update: the newest ones that fit (Android limits an update's size). */
+    @androidx.annotation.RequiresApi(31)
+    RemoteViews.RemoteCollectionItems items() {
+        final ArrayList<RemoteViews> views = new ArrayList<>();
+        final ArrayList<Long> ids = new ArrayList<>();
+        int size = 0;
+        for (int i = getCount() - 1; i >= 0 && size < 300 * 1024; i--) {
+            final RemoteViews rv = getViewAt(i);
+            if (rv == null) {
+                continue;
+            }
+            final android.os.Parcel parcel = android.os.Parcel.obtain();
+            rv.writeToParcel(parcel, 0);
+            size += parcel.dataSize();
+            parcel.recycle();
+            views.add(rv);
+            ids.add(getItemId(i));
+        }
+        final RemoteViews.RemoteCollectionItems.Builder items = new RemoteViews.RemoteCollectionItems.Builder();
+        for (int i = views.size() - 1; i >= 0; i--) {
+            items.addItem(ids.get(i), views.get(i));
+        }
+        return items.setHasStableIds(true).setViewTypeCount(getViewTypeCount()).build();
+    }
+
+    private RemoteViews thinkingView() {
+        final RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.kat_bot_widget_thinking);
+        rv.setInt(R.id.kat_widget_bubble, "setColorFilter", Theme.getColor(Theme.key_chat_inBubble));
+        rv.setTextViewText(R.id.kat_widget_text, thinking);
+        final int color = Theme.getColor(Theme.key_chat_messageTextIn);
+        rv.setTextColor(R.id.kat_widget_text, color);
+        rv.setTextColor(R.id.kat_widget_dots1, color);
+        rv.setTextColor(R.id.kat_widget_dots2, color);
+        rv.setTextColor(R.id.kat_widget_dots3, color);
+        if (animateThinking) {
+            rv.showNext(R.id.kat_widget_enter);
+        }
+        rv.setOnClickFillInIntent(R.id.kat_widget_item, fillIn(0));
+        return rv;
+    }
+
+    private Intent fillIn(int messageId) {
+        final Bundle extras = new Bundle();
+        extras.putLong("userId", KatDefaultChats.BOT_ID);
+        if (messageId > 0) {
+            extras.putInt("message_id", messageId);
+        }
+        extras.putInt("currentAccount", account);
+        final Intent fill = new Intent();
+        fill.putExtras(extras);
+        return fill;
+    }
+
+    private static void loaded() {
+        if (loading) {
+            loading = false;
+            AndroidUtilities.runOnUIThread(() -> KatBotWidgetProvider.refreshAll(ApplicationLoader.applicationContext));
+        }
+    }
+
     @Override
     public void onCreate() {
         ApplicationLoader.postInitApplication();
@@ -54,6 +178,9 @@ class KatBotWidgetFactory implements RemoteViewsService.RemoteViewsFactory, Noti
         account = KatBotWidgetProvider.account();
         if (!UserConfig.getInstance(account).isClientActivated()) {
             messages.clear();
+            thinking = null;
+            waiting = false;
+            loaded();
             return;
         }
         final CountDownLatch wait = new CountDownLatch(1);
@@ -77,18 +204,35 @@ class KatBotWidgetFactory implements RemoteViewsService.RemoteViewsFactory, Noti
         } catch (Exception e) {
             FileLog.e(e);
         }
+        final ArrayList<MessageObject> before = new ArrayList<>(messages);
         final ArrayList<MessageObject> got = loaded;
         if (got != null) {
             final ArrayList<MessageObject> list = new ArrayList<>();
             for (MessageObject m : got) {
-                if (m != null && m.messageOwner != null && !(m.messageOwner instanceof org.telegram.tgnet.TLRPC.TL_messageService) && m.getId() > 0) {
+                if (m != null && m.messageOwner != null && !(m.messageOwner instanceof org.telegram.tgnet.TLRPC.TL_messageService)) {
                     list.add(m);
                 }
             }
-            Collections.sort(list, (a, b) -> Integer.compare(a.getId(), b.getId()));
+            Collections.sort(list, (a, b) -> Integer.compare(order(a), order(b)));
             messages.clear();
             messages.addAll(list);
         }
+        update(before);
+        if (!messages.isEmpty() || retries >= 2) {
+            loaded();
+        }
+        // Right after the phone starts the app isn't ready yet (no bot, nothing loaded): asked again a few times
+        if (messages.isEmpty() && retries < 6) {
+            retries++;
+            AndroidUtilities.runOnUIThread(() -> KatBotWidgetProvider.refreshAll(ApplicationLoader.applicationContext), 5000L * retries);
+        } else if (!messages.isEmpty()) {
+            retries = 0;
+        }
+    }
+
+    // By id; the ones still being sent (negative ids, going down) after all the others
+    private static int order(MessageObject m) {
+        return m.getId() > 0 ? m.getId() : Integer.MAX_VALUE / 2 - m.getId() % 1000000;
     }
 
     @SuppressWarnings("unchecked")
@@ -105,11 +249,14 @@ class KatBotWidgetFactory implements RemoteViewsService.RemoteViewsFactory, Noti
 
     @Override
     public int getCount() {
-        return messages.size();
+        return messages.size() + (thinking != null ? 1 : 0);
     }
 
     @Override
     public RemoteViews getViewAt(int position) {
+        if (position == messages.size() && thinking != null) {
+            return thinkingView();
+        }
         if (position < 0 || position >= messages.size()) {
             return null;
         }
@@ -127,16 +274,36 @@ class KatBotWidgetFactory implements RemoteViewsService.RemoteViewsFactory, Noti
         } else {
             rv.setViewVisibility(R.id.kat_widget_text, android.view.View.VISIBLE);
             rv.setViewVisibility(R.id.kat_widget_voice, android.view.View.GONE);
-            rv.setTextViewText(R.id.kat_widget_text, textOf(m));
+            rv.setTextViewText(R.id.kat_widget_text, textOf(m, out));
         }
-        rv.setTextViewText(R.id.kat_widget_time, LocaleController.getInstance().getFormatterDay().format(m.messageOwner.date * 1000L));
-        final Bundle extras = new Bundle();
-        extras.putLong("userId", KatDefaultChats.BOT_ID);
-        extras.putInt("message_id", m.getId());
-        extras.putInt("currentAccount", account);
-        final Intent fill = new Intent();
-        fill.putExtras(extras);
-        rv.setOnClickFillInIntent(R.id.kat_widget_item, fill);
+        // (on its way, or not sent: told beside the time)
+        final String state = m.isSendError() ? "❗ " : m.getId() < 0 ? "🕓 " : "";
+        rv.setTextViewText(R.id.kat_widget_time, state + LocaleController.getInstance().getFormatterDay().format(m.messageOwner.date * 1000L));
+        // The buttons under the message: shown as in the chat (a tap opens the message there)
+        rv.removeAllViews(R.id.kat_widget_buttons);
+        boolean buttons = false;
+        if (m.messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup) {
+            int rows = 0;
+            for (org.telegram.tgnet.tl.TL_keyboard.KeyboardInlineButtonRow row : ((TLRPC.TL_replyInlineMarkup) m.messageOwner.reply_markup).rows) {
+                if (row == null || row.buttons == null || row.buttons.isEmpty() || rows >= 8) {
+                    continue;
+                }
+                final RemoteViews rowViews = new RemoteViews(context.getPackageName(), R.layout.kat_bot_widget_button_row);
+                for (org.telegram.tgnet.tl.TL_keyboard.KeyboardInlineButton button : row.buttons) {
+                    final RemoteViews b = new RemoteViews(context.getPackageName(), R.layout.kat_bot_widget_button);
+                    b.setTextViewText(R.id.kat_widget_button, button.getText());
+                    rowViews.addView(R.id.kat_widget_button_row, b);
+                }
+                rv.addView(R.id.kat_widget_buttons, rowViews);
+                rows++;
+                buttons = true;
+            }
+        }
+        rv.setViewVisibility(R.id.kat_widget_buttons, buttons ? android.view.View.VISIBLE : android.view.View.GONE);
+        if (m.getId() == animateId) {
+            rv.showNext(R.id.kat_widget_enter);   // (its only child again, with the entrance animation)
+        }
+        rv.setOnClickFillInIntent(R.id.kat_widget_item, fillIn(m.getId()));
         return rv;
     }
 
@@ -187,112 +354,244 @@ class KatBotWidgetFactory implements RemoteViewsService.RemoteViewsFactory, Noti
         return b;
     }
 
-    /** Text the widget can hold (no app's own spans): a voice message, a rich message's blocks, a caption, the text. */
-    private static CharSequence textOf(MessageObject m) {
-        if (m.isVoice()) {
-            final int seconds = (int) m.getDuration();
-            return "🎤 " + LocaleController.getString(R.string.AttachAudio) + " · " + AndroidUtilities.formatShortDuration(seconds);
-        }
+    /**
+     * Text the widget can hold: only Android's own spans travel to the launcher, so the message's formats (bold,
+     * italic, code, links, strikethrough, spoilers) are given again with them. A voice message, a rich message's
+     * blocks (its buttons included, shown as such), a caption, the text.
+     */
+    private static CharSequence textOf(MessageObject m, boolean out) {
+        final int link = Theme.getColor(out ? Theme.key_chat_messageLinkOut : Theme.key_chat_messageLinkIn);
         if (m.messageOwner.rich_message != null) {
-            final android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder();
-            blocks(org.telegram.tgnet.tl.TL_iv.pageBlockGroup.unwrap(m.messageOwner.rich_message.blocks), out);
-            if (out.length() > 0) {
-                return out;
+            final SpannableStringBuilder sb = new SpannableStringBuilder();
+            blocks(org.telegram.tgnet.tl.TL_iv.pageBlockGroup.unwrap(m.messageOwner.rich_message.blocks), sb, link);
+            if (sb.length() > 0) {
+                return sb;
             }
         }
-        if (!TextUtils.isEmpty(m.caption)) {
-            return m.caption.toString();
+        if (m.messageOwner.media instanceof TLRPC.TL_messageMediaPoll) {
+            // A poll: its question and its answers
+            final TLRPC.Poll poll = ((TLRPC.TL_messageMediaPoll) m.messageOwner.media).poll;
+            final SpannableStringBuilder sb = new SpannableStringBuilder();
+            if (poll != null && poll.question != null && !TextUtils.isEmpty(poll.question.text)) {
+                line(sb, "📊 " + poll.question.text, 1f, true, null);
+                for (TLRPC.PollAnswer answer : poll.answers) {
+                    if (answer.text != null) {
+                        line(sb, "○ " + answer.text.text, 1f, false, null);
+                    }
+                }
+                return sb;
+            }
         }
-        final CharSequence text = m.messageText;
-        return text == null ? "" : text.toString();
+        final String text = !TextUtils.isEmpty(m.messageOwner.message) ? m.messageOwner.message : m.caption != null ? m.caption.toString() : m.messageText != null ? m.messageText.toString() : "";
+        final SpannableStringBuilder sb = new SpannableStringBuilder(text);
+        if (m.messageOwner.entities != null && text.equals(m.messageOwner.message)) {
+            for (TLRPC.MessageEntity e : m.messageOwner.entities) {
+                final int start = Math.max(0, e.offset), end = Math.min(sb.length(), e.offset + e.length);
+                if (start >= end) {
+                    continue;
+                }
+                if (e instanceof TLRPC.TL_messageEntityBold) {
+                    span(sb, new StyleSpan(Typeface.BOLD), start, end);
+                } else if (e instanceof TLRPC.TL_messageEntityItalic) {
+                    span(sb, new StyleSpan(Typeface.ITALIC), start, end);
+                } else if (e instanceof TLRPC.TL_messageEntityUnderline) {
+                    span(sb, new UnderlineSpan(), start, end);
+                } else if (e instanceof TLRPC.TL_messageEntityStrike) {
+                    span(sb, new StrikethroughSpan(), start, end);
+                } else if (e instanceof TLRPC.TL_messageEntityCode || e instanceof TLRPC.TL_messageEntityPre) {
+                    span(sb, new TypefaceSpan("monospace"), start, end);
+                    span(sb, new ForegroundColorSpan(link), start, end);
+                } else if (e instanceof TLRPC.TL_messageEntitySpoiler) {
+                    final int hidden = Theme.multAlpha(Theme.getColor(out ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn), 0.35f);
+                    span(sb, new BackgroundColorSpan(hidden), start, end);
+                    span(sb, new ForegroundColorSpan(0), start, end);
+                } else if (e instanceof TLRPC.TL_messageEntityBlockquote) {
+                    span(sb, new QuoteSpan(link), start, end);
+                } else if (e instanceof TLRPC.TL_messageEntityTextUrl || e instanceof TLRPC.TL_messageEntityUrl || e instanceof TLRPC.TL_messageEntityMention
+                        || e instanceof TLRPC.TL_messageEntityMentionName || e instanceof TLRPC.TL_messageEntityBotCommand || e instanceof TLRPC.TL_messageEntityHashtag
+                        || e instanceof TLRPC.TL_messageEntityEmail || e instanceof TLRPC.TL_messageEntityPhone || e instanceof TLRPC.TL_messageEntityCashtag) {
+                    span(sb, new ForegroundColorSpan(link), start, end);
+                }
+            }
+        }
+        return sb;
     }
 
-    // A rich message, simplified: headings in bold, paragraphs, lists with bullets, folded sections as "▸ title".
-    private static void blocks(java.util.List<org.telegram.tgnet.tl.TL_iv.PageBlock> list, android.text.SpannableStringBuilder out) {
+    private static void span(SpannableStringBuilder sb, Object span, int start, int end) {
+        sb.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    // A rich message, simplified: headings bigger and in bold, paragraphs, lists with bullets, folded sections as
+    // "▸ title", quotes with their bar, and its buttons as buttons.
+    private static void blocks(java.util.List<TL_iv.PageBlock> list, SpannableStringBuilder out, int link) {
         if (list == null) {
             return;
         }
-        for (org.telegram.tgnet.tl.TL_iv.PageBlock b : list) {
+        for (TL_iv.PageBlock b : list) {
             if (out.length() > 4000) {
                 return;
             }
-            if (b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockHeading1 || b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockHeading2
-                    || b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockHeading3 || b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockHeading4
-                    || b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockTitle || b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockHeader
-                    || b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockSubheader) {
-                line(out, plain(b.text), true);
-            } else if (b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockParagraph || b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockFooter
-                    || b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockKicker) {
-                line(out, plain(b.text), false);
-            } else if (b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockBlockquote || b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockPullquote) {
-                line(out, "❝ " + plain(b.text), false);
-            } else if (b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockBlockquoteBlocks) {
-                blocks(((org.telegram.tgnet.tl.TL_iv.pageBlockBlockquoteBlocks) b).blocks, out);
-            } else if (b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockDetails) {
-                line(out, "▸ " + plain(((org.telegram.tgnet.tl.TL_iv.pageBlockDetails) b).title), false);
-            } else if (b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockList) {
-                for (org.telegram.tgnet.tl.TL_iv.PageListItem item : ((org.telegram.tgnet.tl.TL_iv.pageBlockList) b).items) {
-                    if (item instanceof org.telegram.tgnet.tl.TL_iv.TL_pageListItemText) {
-                        line(out, "• " + plain(((org.telegram.tgnet.tl.TL_iv.TL_pageListItemText) item).text), false);
+            if (b instanceof TL_iv.pageBlockHeading1 || b instanceof TL_iv.pageBlockTitle || b instanceof TL_iv.pageBlockHeader) {
+                line(out, rich(b.text, link), 1.25f, true, null);
+            } else if (b instanceof TL_iv.pageBlockHeading2 || b instanceof TL_iv.pageBlockHeading3 || b instanceof TL_iv.pageBlockHeading4
+                    || b instanceof TL_iv.pageBlockSubheader) {
+                line(out, rich(b.text, link), 1.1f, true, null);
+            } else if (b instanceof TL_iv.pageBlockParagraph || b instanceof TL_iv.pageBlockThinking || b instanceof TL_iv.pageBlockKicker || b instanceof TL_iv.pageBlockPreformatted) {
+                line(out, rich(b.text, link), 1f, false, null);
+            } else if (b instanceof TL_iv.pageBlockFooter) {
+                line(out, rich(b.text, link), 0.9f, false, null);
+            } else if (b instanceof TL_iv.pageBlockBlockquote || b instanceof TL_iv.pageBlockPullquote) {
+                line(out, rich(b.text, link), 1f, false, new QuoteSpan(link));
+            } else if (b instanceof TL_iv.pageBlockBlockquoteBlocks) {
+                final int start = out.length();
+                blocks(((TL_iv.pageBlockBlockquoteBlocks) b).blocks, out, link);
+                if (out.length() > start) {
+                    span(out, new QuoteSpan(link), start, out.length());
+                }
+            } else if (b instanceof TL_iv.pageBlockDetails) {
+                final SpannableStringBuilder title = new SpannableStringBuilder("▸ ").append(rich(((TL_iv.pageBlockDetails) b).title, link));
+                line(out, title, 1f, false, null);
+            } else if (b instanceof TL_iv.pageBlockList) {
+                for (TL_iv.PageListItem item : ((TL_iv.pageBlockList) b).items) {
+                    if (item instanceof TL_iv.TL_pageListItemText) {
+                        line(out, new SpannableStringBuilder("• ").append(rich(((TL_iv.TL_pageListItemText) item).text, link)), 1f, false, null);
                     }
                 }
-            } else if (b instanceof org.telegram.tgnet.tl.TL_iv.pageBlockPreformatted) {
-                line(out, plain(b.text), false);
+            } else if (b instanceof TL_iv.pageBlockButtonRow) {
+                final SpannableStringBuilder row = new SpannableStringBuilder();
+                for (org.telegram.tgnet.tl.TL_keyboard.PageButton button : ((TL_iv.pageBlockButtonRow) b).buttons) {
+                    if (row.length() > 0) {
+                        row.append("  ");
+                    }
+                    chip(row, plainText(button.text), link);
+                }
+                line(out, row, 1f, false, null);
             }
         }
     }
 
-    private static void line(android.text.SpannableStringBuilder out, CharSequence text, boolean bold) {
-        final String t = text == null ? "" : text.toString().trim();
-        if (t.isEmpty()) {
+    private static void line(SpannableStringBuilder out, CharSequence text, float size, boolean bold, Object paragraph) {
+        if (text == null || TextUtils.isEmpty(text.toString().trim())) {
             return;
         }
         if (out.length() > 0) {
             out.append('\n');
         }
         final int start = out.length();
-        out.append(t);
+        out.append(text);
         if (bold) {
-            out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, out.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            span(out, new StyleSpan(Typeface.BOLD), start, out.length());
+        }
+        if (size != 1f) {
+            span(out, new RelativeSizeSpan(size), start, out.length());
+        }
+        if (paragraph != null) {
+            out.setSpan(paragraph, start, out.length(), Spanned.SPAN_PARAGRAPH);
         }
     }
 
-    // Any rich text's characters: custom emoji by their emoji, commands and links by their text.
-    private static String plain(org.telegram.tgnet.tl.TL_iv.RichText t) {
-        if (t == null) {
-            return "";
+    // A button, as one: its words in bold, in the link color, on a soft background
+    private static void chip(SpannableStringBuilder sb, String text, int link) {
+        if (TextUtils.isEmpty(text)) {
+            return;
         }
-        if (t instanceof org.telegram.tgnet.tl.TL_iv.textPlain) {
-            final String s = ((org.telegram.tgnet.tl.TL_iv.textPlain) t).text;
-            return s == null ? "" : s;
+        final int start = sb.length();
+        sb.append(" ").append(text.trim()).append(" ");
+        span(sb, new BackgroundColorSpan(Theme.multAlpha(link, 0.16f)), start, sb.length());
+        span(sb, new ForegroundColorSpan(link), start, sb.length());
+        span(sb, new StyleSpan(Typeface.BOLD), start, sb.length());
+    }
+
+    // A rich text with its formats: bold, italic, underline, strikethrough, code, links, spoilers; buttons as buttons
+    private static CharSequence rich(TL_iv.RichText t, int link) {
+        final SpannableStringBuilder sb = new SpannableStringBuilder();
+        rich(t, link, sb);
+        return sb;
+    }
+
+    private static void rich(TL_iv.RichText t, int link, SpannableStringBuilder sb) {
+        if (t == null || sb.length() > 4000) {
+            return;
         }
-        if (t instanceof org.telegram.tgnet.tl.TL_iv.textCustomEmoji) {
-            final String alt = ((org.telegram.tgnet.tl.TL_iv.textCustomEmoji) t).alt;
-            return alt == null ? "" : alt;
+        if (t instanceof TL_iv.textPlain) {
+            final String s = ((TL_iv.textPlain) t).text;
+            sb.append(s == null ? "" : s);
+            return;
+        }
+        if (t instanceof TL_iv.textCustomEmoji) {
+            final String alt = ((TL_iv.textCustomEmoji) t).alt;
+            sb.append(alt == null ? "" : alt);
+            return;
+        }
+        if (t instanceof TL_iv.textButton) {
+            chip(sb, plainText(t.text), link);
+            return;
+        }
+        final int start = sb.length();
+        if (t instanceof TL_iv.textDate && ((TL_iv.textDate) t).flags != 0 && !((TL_iv.textDate) t).relative) {
+            // (a relative one keeps its own text: nothing updates it here as time passes)
+            final org.telegram.tgnet.TLRPC.TL_messageEntityFormattedDate entity = new org.telegram.tgnet.TLRPC.TL_messageEntityFormattedDate();
+            entity.flags = ((TL_iv.textDate) t).flags;
+            entity.date = ((TL_iv.textDate) t).date;
+            entity.applyFlags();
+            sb.append(LocaleController.formatEntityFormattedDate(entity));
+            span(sb, new ForegroundColorSpan(link), start, sb.length());
+            return;
         }
         if (t.texts != null && !t.texts.isEmpty()) {
-            final StringBuilder sb = new StringBuilder();
-            for (org.telegram.tgnet.tl.TL_iv.RichText x : t.texts) {
-                sb.append(plain(x));
+            for (TL_iv.RichText x : t.texts) {
+                rich(x, link, sb);
             }
-            return sb.toString();
+        } else if (t.text != null) {
+            rich(t.text, link, sb);
         }
-        return t.text != null ? plain(t.text) : "";
+        final int end = sb.length();
+        if (start >= end) {
+            return;
+        }
+        if (t instanceof TL_iv.textBold) {
+            span(sb, new StyleSpan(Typeface.BOLD), start, end);
+        } else if (t instanceof TL_iv.textItalic) {
+            span(sb, new StyleSpan(Typeface.ITALIC), start, end);
+        } else if (t instanceof TL_iv.textUnderline) {
+            span(sb, new UnderlineSpan(), start, end);
+        } else if (t instanceof TL_iv.textStrike) {
+            span(sb, new StrikethroughSpan(), start, end);
+        } else if (t instanceof TL_iv.textFixed) {
+            span(sb, new TypefaceSpan("monospace"), start, end);
+            span(sb, new ForegroundColorSpan(link), start, end);
+        } else if (t instanceof TL_iv.textMarked) {
+            span(sb, new BackgroundColorSpan(Theme.multAlpha(link, 0.2f)), start, end);
+        } else if (t instanceof TL_iv.textSpoiler) {
+            span(sb, new BackgroundColorSpan(Theme.multAlpha(link, 0.35f)), start, end);
+            span(sb, new ForegroundColorSpan(0), start, end);
+        } else if (t instanceof TL_iv.textUrl || t instanceof TL_iv.textEmail || t instanceof TL_iv.textPhone || t instanceof TL_iv.textMention
+                || t instanceof TL_iv.textMentionName || t instanceof TL_iv.textHashtag || t instanceof TL_iv.textBotCommand || t instanceof TL_iv.textCashtag
+                || t instanceof TL_iv.textAutoUrl || t instanceof TL_iv.textAutoEmail || t instanceof TL_iv.textAutoPhone) {
+            span(sb, new ForegroundColorSpan(link), start, end);
+        }
+    }
+
+    // The words of a button's text, plain
+    private static String plainText(TL_iv.RichText t) {
+        final SpannableStringBuilder sb = new SpannableStringBuilder();
+        rich(t, 0, sb);
+        return sb.toString();
     }
 
     @Override
     public RemoteViews getLoadingView() {
-        return null;
+        return new RemoteViews(context.getPackageName(), R.layout.kat_bot_widget_skeleton_row);
     }
 
     @Override
     public int getViewTypeCount() {
-        return 2;
+        return 3;
     }
 
     @Override
     public long getItemId(int position) {
-        return position < messages.size() ? messages.get(position).getId() : position;
+        return position < messages.size() ? messages.get(position).getId() : Long.MIN_VALUE;
     }
 
     @Override

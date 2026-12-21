@@ -1384,6 +1384,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
         if (message != null) {
             message.updateTranslation();
+            message.messageText = org.telegram.ui.Components.FormattedDateSpan.applyFormatedDateEntities(message.messageText);   // (Kat: relative dates up to date)
         }
         CharSequence msgText = message != null ? message.messageText : null;
         if (msgText instanceof Spannable) {
@@ -5242,15 +5243,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     }
                 }
             } else if (chat != null) {
-                // Kat: a Pro group's badge, in the photo's top corner (@HeyKatAI says who sees it; only what's known on the device)
-                if (!ChatObject.isChannelAndNotMegaGroup(chat) && rightFragmentOpenedProgress < 1f && org.telegram.messenger.KatRoleBadges.showsPro(currentAccount, chat.id)) {
-                    final boolean three = useForceThreeLines || SharedConfig.useThreeLinesLayout;
-                    final float r = dp(three ? 8 : 7), border = dp(2);
-                    final float cx = LocaleController.isRTL ? storyParams.originalAvatarRect.left + r : storyParams.originalAvatarRect.right - r;
-                    final float cy = storyParams.originalAvatarRect.top + r;
-                    final float checkFade = checkBox != null && checkBox.isChecked() ? 1f - checkBox.getProgress() : 1f;
-                    org.telegram.ui.Components.KatProBadge.draw(canvas, cx, cy, r, border, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), (1f - rightFragmentOpenedProgress) * checkFade);
-                }
                 hasCall = chat.call_active && chat.call_not_empty;
                 if ((hasCall || chatCallProgress != 0) && rightFragmentOpenedProgress < 1f) {
                     float checkProgress = checkBox != null && checkBox.isChecked() ? 1.0f - checkBox.getProgress() : 1.0f;

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kat: the last row while @HeyKatAI answers: "Thinking" (or its live draft) with dots that move -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/kat_widget_item"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="left"
+    android:orientation="horizontal"
+    android:paddingBottom="3dp"
+    android:paddingLeft="0dp"
+    android:paddingRight="44dp"
+    android:paddingTop="3dp">
+
+    <ViewFlipper
+        android:id="@+id/kat_widget_enter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:inAnimation="@anim/kat_widget_enter_in">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+    <RelativeLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingBottom="1dp">
+
+        <ImageView
+            android:id="@+id/kat_widget_shadow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignLeft="@+id/kat_widget_content"
+            android:layout_alignTop="@+id/kat_widget_content"
+            android:layout_alignRight="@+id/kat_widget_content"
+            android:layout_alignBottom="@+id/kat_widget_content"
+            android:layout_marginBottom="-1dp"
+            android:layout_marginTop="1dp"
+            android:scaleType="fitXY"
+            android:src="@drawable/kat_widget_bubble_in_shadow" />
+
+        <ImageView
+            android:id="@+id/kat_widget_bubble"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignLeft="@+id/kat_widget_content"
+            android:layout_alignTop="@+id/kat_widget_content"
+            android:layout_alignRight="@+id/kat_widget_content"
+            android:layout_alignBottom="@+id/kat_widget_content"
+            android:scaleType="fitXY"
+            android:src="@drawable/kat_widget_bubble_in" />
+
+        <LinearLayout
+            android:id="@+id/kat_widget_content"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="6dp"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:paddingTop="7dp">
+
+            <TextView
+                android:id="@+id/kat_widget_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:lineSpacingExtra="1dp"
+                android:maxLines="40"
+                android:textSize="15sp" />
+
+            <ViewFlipper
+                android:layout_width="18dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:autoStart="true"
+                android:flipInterval="380">
+
+                <TextView
+                    android:id="@+id/kat_widget_dots1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="."
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/kat_widget_dots2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=".."
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/kat_widget_dots3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="..."
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </ViewFlipper>
+        </LinearLayout>
+    </RelativeLayout>
+    </LinearLayout>
+    </ViewFlipper>
+</LinearLayout>

@@ -418,6 +418,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private RadialProgressView avatarProgressView;
     private ImageView timeItem;
     private ImageView communityItem;
+    private View katProChip;
     private CommunityArrowDrawable communityArrowDrawable;
     private ImageView starBgItem, starFgItem;
     private TimerDrawable timerDrawable;
@@ -470,7 +471,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuItem videoCallItem;
     private ActionBarMenuItem editItem;
     private ActionBarMenuItem katPermissionsItem, katRemovedItem, katAdminsItem, katLogItem;
-    private boolean katHeaderCollapsed;
+    private boolean katHeaderCollapsed = true; // (the shortcuts come in once the header is at rest)
     private ActionBarMenuItem otherItem;
     private ActionBarMenuItem searchItem;
     private ActionBarMenuSubItem editColorItem;
@@ -2798,6 +2799,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        org.telegram.messenger.KatRoleBadges.removeListener(katProListener);
         super.onFragmentDestroy();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onDestroy();
@@ -5832,17 +5834,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (animatedEmojiDrawable != null && animatedEmojiDrawable.getImageReceiver() != null) {
                     animatedEmojiDrawable.getImageReceiver().startAnimation();
                 }
-                // Kat: a Pro group's badge, on the photo's top corner while it's a circle (@HeyKatAI says who sees it)
-                if (chatId != 0 && !isTopic && expandProgress == 0 && !isPulledDown && org.telegram.messenger.KatRoleBadges.showsPro(currentAccount, chatId)) {
-                    final TLRPC.Chat katChat = getMessagesController().getChat(chatId);
-                    if (katChat != null && !ChatObject.isChannelAndNotMegaGroup(katChat)) {
-                        final float half = getMeasuredWidth() / 2f;
-                        // (all inside the circle: the photo is clipped round here)
-                        final float r = getMeasuredWidth() * 0.12f, border = r * 0.22f, edge = (half - r - border) * 0.7071f;
-                        final float cx = LocaleController.isRTL ? half - edge : half + edge;
-                        org.telegram.ui.Components.KatProBadge.draw(canvas, cx, half - edge, r, border, 0xFFFFFFFF, 1f);
-                    }
-                }
             }
         };
         avatarImage.createBlurEffect(getActionsExtraHeight());
@@ -6092,6 +6083,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         onlineTextView.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(2), AndroidUtilities.dp(4), AndroidUtilities.dp(2));
         onlineTextView.setFocusable(true);
         avatarContainer2.addView(onlineTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109 - 4, -2, 8 - 4, 0));
+        katCreateProChip(context);
         checkPhotoDescriptionAlpha();
         avatarContainer2.addView(animatedStatusView);
 
@@ -9391,8 +9383,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             updateWriteButtonLayout(animated);
 
-            // scrolled up, the title takes the place of the shortcuts
-            final boolean collapsed = diff < 0.3f && !openAnimationInProgress;
+            // the shortcuts are only there with the header at rest: the photo and the titles move through their place
+            final float katMoved = Math.abs(extraHeight - headerExtraHeight);
+            final boolean collapsed = openAnimationInProgress || katMoved > (katHeaderCollapsed ? dp(1) : dp(6));
             if (katHeaderCollapsed != collapsed) {
                 katHeaderCollapsed = collapsed;
                 updateHeaderItems(true);
@@ -10498,9 +10491,98 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    // Kat: a Pro group's badge, only here (the group's info): on the photo's bottom right, while it's a circle.
+    // @HeyKatAI says who sees it.
+    private final org.telegram.messenger.KatRoleBadges.Listener katProListener = id -> {
+        if (id == chatId && katProChip != null) {
+            katProChip.requestLayout();
+            katProChip.invalidate();
+        }
+    };
+
+    // Kat: whether this group shows its "Grupo Pro" tag (@HeyKatAI says who sees it)
+    private boolean katShowsPro() {
+        final TLRPC.Chat chat = chatId != 0 && !isTopic ? getMessagesController().getChat(chatId) : null;
+        return chat != null && !ChatObject.isChannelAndNotMegaGroup(chat) && org.telegram.messenger.KatRoleBadges.showsPro(currentAccount, chatId);
+    }
+
+    // Kat: a small "Grupo Pro" tag right under the members line: the rocket and the words, without taking the photo's
+    // and the name's place. Tapped, a short note says what it is (as the role badges do).
+    private void katCreateProChip(Context context) {
+        final android.text.TextPaint textPaint = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        textPaint.setTypeface(AndroidUtilities.bold());
+        textPaint.setTextSize(dp(11));
+        final android.graphics.Paint bgPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        final android.graphics.RectF rect = new android.graphics.RectF();
+        katProChip = new View(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                final String text = LocaleController.getString(R.string.KatGroupProChip);
+                setMeasuredDimension((int) Math.ceil(dp(4) + dp(14) + dp(4) + textPaint.measureText(text) + dp(7)), dp(18));
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                final int color = onlineTextView != null ? onlineTextView.getTextColor() : 0xB3FFFFFF;
+                bgPaint.setColor(Theme.multAlpha(color, 0.16f));
+                rect.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
+                canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, bgPaint);
+                org.telegram.ui.Components.KatProBadge.draw(canvas, dp(4) + dp(7), getMeasuredHeight() / 2f, dp(7), 0, 0, 1f);
+                textPaint.setColor(color);
+                final String text = LocaleController.getString(R.string.KatGroupProChip);
+                canvas.drawText(text, dp(4) + dp(14) + dp(4), getMeasuredHeight() / 2f - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint);
+            }
+        };
+        katProChip.setOnClickListener(v -> {
+            final org.telegram.ui.Components.KatProBadge.BadgeDrawable icon = new org.telegram.ui.Components.KatProBadge.BadgeDrawable(dp(28));
+            BulletinFactory.of(this).createSimpleBulletin(icon, LocaleController.getString(R.string.KatGroupProChip), LocaleController.getString(R.string.KatGroupProChipInfo)).show();
+        });
+        katProChip.setVisibility(View.GONE);
+        avatarContainer2.addView(katProChip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
+        // Placed under the members line before each frame: that line moves and scales as the header opens and closes
+        avatarContainer2.getViewTreeObserver().addOnPreDrawListener(() -> {
+            if (katProChip == null || onlineTextView == null) {
+                return true;
+            }
+            // With the photo enlarged there's no room below (the buttons are there): it fades out, and in again beside the line
+            // (while the profile opens or closes that value is the transition's, not the photo's)
+            final float expanded = openAnimationInProgress ? (playProfileAnimation == 2 ? 1f : 0f) : Utilities.clamp01(currentExpandAnimatorValue);
+            final boolean beside = expanded >= 0.5f;
+            final float fade = Math.max(0f, Math.min(1f, (avatarScale - 0.6f) / 0.3f)) * Math.abs(1f - 2f * expanded) * (openAnimationInProgress ? Utilities.clamp01(avatarAnimationProgress) : 1f);
+            final boolean shown = katShowsPro() && fade > 0f && onlineTextView.getVisibility() == View.VISIBLE;
+            if ((katProChip.getVisibility() == View.VISIBLE) != shown) {
+                katProChip.setVisibility(shown ? View.VISIBLE : View.GONE);
+            }
+            if (shown) {
+                final float scale = onlineTextView.getScaleX();
+                final float textLeft = onlineTextView.getX() + onlineTextView.getPivotX() * (1f - scale);
+                final float textTop = onlineTextView.getY() + onlineTextView.getPivotY() * (1f - scale);
+                final float textWidth = (onlineTextView.getPaddingLeft() * 2 + onlineTextView.getTextWidth()) * scale;
+                final float textHeight = onlineTextView.getMeasuredHeight() * scale;
+                if (beside) {
+                    katProChip.setTranslationX(textLeft + textWidth + dp(4) - katProChip.getLeft());
+                    katProChip.setTranslationY(textTop + (textHeight - katProChip.getMeasuredHeight()) / 2f - katProChip.getTop());
+                } else {
+                    katProChip.setTranslationX(textLeft + (textWidth - katProChip.getMeasuredWidth()) / 2f - katProChip.getLeft());
+                    katProChip.setTranslationY(textTop + textHeight + dp(2) - katProChip.getTop());
+                }
+                katProChip.setAlpha(fade * onlineTextView.getAlpha());
+            }
+            return true;
+        });
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        if (chatId != 0 && !isTopic) {
+            // Kat: what @HeyKatAI says of this group (its Pro badge), asked at most every 30 minutes
+            final TLRPC.Chat katChat = getMessagesController().getChat(chatId);
+            if (katChat != null && !ChatObject.isChannelAndNotMegaGroup(katChat)) {
+                org.telegram.messenger.KatRoleBadges.addListener(katProListener);
+                org.telegram.messenger.KatRoleBadges.request(currentAccount, katChat, false);
+            }
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
@@ -10737,6 +10819,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if ((!isOpen && backward || isOpen && !backward) && playProfileAnimation != 0 && allowProfileAnimation && !isPulledDown) {
             openAnimationInProgress = true;
             if (!isOpen) {
+                // Kat: the titles go back to the chat's header through the place of the shortcuts
+                katHeaderCollapsed = true;
+                updateHeaderItems(true);
                 captureBackwardInitialValues();
                 if (collectibleHint != null) {
                     collectibleHint.hide(true);

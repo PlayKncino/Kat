@@ -509,7 +509,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
-    private ActionBarMenuItem katBotItem;
+    private FragmentFloatingButton katBotButton;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -3369,11 +3369,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         fragmentSearchFieldWatcher.setDoNotCloseAfterFieldEmpty();
 
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
-            if (folderId == 0 && communityId == 0 && !onlySelect) {
-                katBotItem = menu.addItem(1105, R.drawable.kat_bot);
-                katBotItem.setContentDescription("@" + KatDefaultChats.BOT_USERNAME);
-                katBotItem.setOnClickListener(v -> KatDefaultChats.openBotApp(currentAccount, this));
-            }
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
             optionsItem.setOnClickListener(v -> {
@@ -4676,6 +4671,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         floatingButtonStories.setImageResource(R.drawable.outline_fab_story_24);
         floatingButtonStories.setOnClickListener(v -> openStoriesRecorder());
         contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
+
+        if (initialDialogsType == DIALOGS_TYPE_DEFAULT && folderId == 0 && communityId == 0 && !onlySelect && !org.telegram.messenger.KatBotAccount.is(currentAccount)) {
+            // Kat: the mini app of the bot, within the thumb's reach
+            katBotButton = new FragmentFloatingButton(context, resourceProvider, true);
+            katBotButton.setContentDescription("@" + KatDefaultChats.BOT_USERNAME);
+            katBotButton.setImageResource(R.drawable.kat_bot);
+            katBotButton.setOnClickListener(v -> KatDefaultChats.openBotApp(currentAccount, this));
+            contentView.addView(katBotButton, FragmentFloatingButton.createSubButtonLayoutParams());
+        } else {
+            katBotButton = null;
+        }
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
         contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
@@ -8888,6 +8894,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (floatingButtonStories != null) {
             floatingButtonStories.setButtonVisible(isVisible, animated);
         }
+        if (katBotButton != null) {
+            katBotButton.setButtonVisible(isVisible, animated);
+        }
     }
 
     private void updateFloatingButtonOffset() {
@@ -8897,6 +8906,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (floatingButton3 != null) {
             floatingButton3.setTranslationY(baseTranslationY);
+        }
+        if (katBotButton != null) {
+            katBotButton.setTranslationY(baseTranslationY - dp(52 + 46));
         }
         if (floatingButtonStories != null) {
             floatingButtonStories.setTranslationY(baseTranslationY - dp(52));
@@ -14046,7 +14058,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor1 * factor2 * factor3;
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
-        FragmentFloatingButton.setAnimatedVisibility(katBotItem, factor);
     }
 
     private void checkUi_itemPasscodeVisibility() {
@@ -14544,6 +14555,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     if (floatingButtonStories != null) {
                         floatingButtonStories.updateColors();
+                    }
+                    if (katBotButton != null) {
+                        katBotButton.updateColors();
                     }
 
                     iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));

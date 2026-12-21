@@ -1671,6 +1671,123 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
     }
 
+    /** Kat: asks for a bot's token. */
+    private void katShowBotLogin() {
+        final Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        AndroidUtilities.hideKeyboard(fragmentView);
+        final android.widget.LinearLayout box = new android.widget.LinearLayout(context);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final TextView info = new TextView(context);
+        info.setText(AndroidUtilities.replaceTags(getString(R.string.KatBotLoginInfo)));
+        info.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        info.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        info.setLineSpacing(dp(2), 1f);
+        box.addView(info, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 4, 24, 0));
+        final EditTextBoldCursor field = new EditTextBoldCursor(context);
+        field.setBackground(null);
+        field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        field.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        field.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        field.setHint("123456789:ABC…");
+        field.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+        field.setHandlesColor(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated));
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setTypeface(android.graphics.Typeface.MONOSPACE);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        field.setTextDirection(View.TEXT_DIRECTION_LTR);
+        field.setMaxLines(3);
+        field.setHorizontallyScrolling(false);
+        field.setPadding(0, dp(8), 0, dp(8));
+        field.setLineColors(Theme.getColor(Theme.key_windowBackgroundWhiteInputField), Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated), Theme.getColor(Theme.key_text_RedRegular));
+        box.addView(field, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 10, 24, 8));
+        final AlertDialog dialog = new AlertDialog.Builder(context)
+            .setTitle(getString(R.string.KatBotLogin))
+            .setView(box)
+            .setPositiveButton(getString(R.string.KatBotLoginEnter), null)
+            .setNegativeButton(getString(R.string.Cancel), null)
+            .create();
+        dialog.setDismissDialogByButtons(false);
+        final Runnable enter = () -> {
+            final String token = field.getText().toString().trim();
+            if (org.telegram.messenger.KatBotAccount.idOf(token) == 0) {
+                onFieldError(field, true);
+                return;
+            }
+            AndroidUtilities.hideKeyboard(field);
+            dialog.dismiss();
+            katBotLogin(token);
+        };
+        field.setOnEditorActionListener((v, action, event) -> {
+            if (action == EditorInfo.IME_ACTION_DONE) {
+                enter.run();
+                return true;
+            }
+            return false;
+        });
+        showDialog(dialog);
+        final View cancel = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE), ok = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
+        if (cancel != null) {
+            cancel.setOnClickListener(v -> dialog.dismiss());
+        }
+        if (ok != null) {
+            ok.setOnClickListener(v -> enter.run());
+        }
+        field.requestFocus();
+        AndroidUtilities.runOnUIThread(() -> AndroidUtilities.showKeyboard(field), 200);
+    }
+
+    private void katBotLogin(String token) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final long id = org.telegram.messenger.KatBotAccount.idOf(token);
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            final int num = a;
+            if (UserConfig.getInstance(a).isClientActivated() && UserConfig.getInstance(a).getClientUserId() == id && ConnectionsManager.getInstance(a).isTestBackend() == testBackend && getParentActivity() instanceof LaunchActivity) {
+                showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle(getString(R.string.AppName))
+                    .setMessage(getString(R.string.KatBotLoginAlready))
+                    .setPositiveButton(getString(R.string.AccountSwitch), (d, w) -> {
+                        if (UserConfig.selectedAccount != num) {
+                            ((LaunchActivity) getParentActivity()).switchToAccount(num, true);
+                        }
+                        finishFragment();
+                    })
+                    .setNegativeButton(getString(R.string.Cancel), null)
+                    .create());
+                return;
+            }
+        }
+        final TLRPC.TL_auth_importBotAuthorization req = new TLRPC.TL_auth_importBotAuthorization();
+        req.api_id = BuildVars.APP_ID;
+        req.api_hash = BuildVars.APP_HASH;
+        req.bot_auth_token = token;
+        final AlertDialog progress = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER);
+        ConnectionsManager.getInstance(currentAccount).cleanup(false);
+        final int requestId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            try {
+                progress.dismiss();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            if (response instanceof TLRPC.TL_auth_authorization) {
+                syncContacts = false;
+                onAuthSuccess((TLRPC.TL_auth_authorization) response);
+                return;
+            }
+            final String text = error == null || error.text == null ? "" : error.text;
+            needShowAlert(getString(R.string.KatBotLogin),
+                text.startsWith("ACCESS_TOKEN") || text.startsWith("USER_DEACTIVATED") ? getString(R.string.KatBotLoginInvalid)
+                : text.startsWith("FLOOD_WAIT") ? getString(R.string.FloodWait)
+                : getString(R.string.ErrorOccurred) + "\n" + text);
+        }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+        progress.setOnCancelListener(d -> ConnectionsManager.getInstance(currentAccount).cancelRequest(requestId, true));
+        progress.show();
+    }
+
     private void fakeSuccess() {
         TLRPC.TL_auth_authorization res = new TLRPC.TL_auth_authorization();
         res.user = UserConfig.getInstance(0).getCurrentUser();
@@ -1714,7 +1831,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             MessagesController.getInstance(currentAccount).putDialogsEndReachedAfterRegistration();
         }
         // Kat: @HeyKatAI welcomes them (first time or again) once the chat list shows
-        org.telegram.messenger.KatWelcome.onLogin(currentAccount, res.user.id, afterSignup);
+        if (!res.user.bot) {
+            org.telegram.messenger.KatWelcome.onLogin(currentAccount, res.user.id, afterSignup);
+        }
         MediaDataController.getInstance(currentAccount).loadStickersByEmojiOrName(AndroidUtilities.STICKERS_PLACEHOLDER_PACK_NAME, false, true);
 
         needFinishActivity(afterSignup, res.setup_password_required, res.otherwise_relogin_days);
@@ -2012,6 +2131,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private int chevronRightFilterColor, chevronRightSelectorColor;
         private CheckBoxCell syncContactsBox;
         private CheckBoxCell testBackendCheckBox;
+        private TextView katBotLogin;
 
         @CountryState
         private int countryState = COUNTRY_STATE_NOT_SET_OR_VALID;
@@ -2542,6 +2662,18 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 });
             }
 
+            if (activityMode == MODE_LOGIN) {   // Kat: a bot's account, with its token
+                katBotLogin = new TextView(context);
+                katBotLogin.setText(getString(R.string.KatBotLogin));
+                katBotLogin.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+                katBotLogin.setTypeface(AndroidUtilities.bold());
+                katBotLogin.setGravity(Gravity.CENTER);
+                katBotLogin.setPadding(dp(16), 0, dp(16), 0);
+                katBotLogin.setOnClickListener(v -> katShowBotLogin());
+                addView(katBotLogin, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40, Gravity.CENTER_HORIZONTAL, 16, 8, 16, 0));
+                bottomMargin -= 48;
+            }
+
             if (bottomMargin > 0 && !AndroidUtilities.isSmallScreen()) {
                 Space bottomSpacer = new Space(context);
                 bottomSpacer.setMinimumHeight(AndroidUtilities.dp(bottomMargin));
@@ -2741,6 +2873,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (syncContactsBox != null) {
                 syncContactsBox.setSquareCheckBoxColor(Theme.key_checkboxSquareUnchecked, Theme.key_checkboxSquareBackground, Theme.key_checkboxSquareCheck);
                 syncContactsBox.updateTextColor();
+            }
+            if (katBotLogin != null) {
+                final int katColor = Theme.getColor(Theme.key_chat_messageLinkIn);
+                katBotLogin.setTextColor(katColor);
+                katBotLogin.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(20), 0, Theme.multAlpha(katColor, 0.15f)));
             }
             if (testBackendCheckBox != null) {
                 testBackendCheckBox.setSquareCheckBoxColor(Theme.key_checkboxSquareUnchecked, Theme.key_checkboxSquareBackground, Theme.key_checkboxSquareCheck);

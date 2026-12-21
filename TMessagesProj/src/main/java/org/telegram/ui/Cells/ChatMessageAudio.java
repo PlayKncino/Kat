@@ -37,7 +37,7 @@ class ChatMessageAudio {
         cell.drawName = (
             cell.isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 ||
             messageObject.getSavedDialogId() == UserObject.ANONYMOUS) ||
-            messageObject.isFromGroup() && messageObject.isSupergroup() ||
+            messageObject.katQuote || messageObject.isFromGroup() && messageObject.isSupergroup() ||
             messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null ||
             cell.isSideMenuEnabled && !messageObject.isOutOwner() && (cell.isForum || cell.isMonoForum && cell.isAllChats)
         );
@@ -85,7 +85,7 @@ class ChatMessageAudio {
 
     void setMusicContent(MessageObject messageObject, boolean drawAvatar) {
         cell.drawForwardedName = !cell.isRepliesChat && messageObject.messageOwner.fwd_from != null;
-        cell.drawName = cell.isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || (messageObject.isFromGroup() && messageObject.isSupergroup() || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null) && (cell.currentPosition == null || (cell.currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0);
+        cell.drawName = cell.isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || (messageObject.katQuote || messageObject.isFromGroup() && messageObject.isSupergroup() || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null) && (cell.currentPosition == null || (cell.currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0);
         int maxWidth;
         if (AndroidUtilities.isTablet()) {
             maxWidth = AndroidUtilities.getMinTabletSide() - dp(50 + (cell.isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0));

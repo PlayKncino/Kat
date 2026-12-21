@@ -4909,6 +4909,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.selectorBackground(cancelBotButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
         sendButtonContainer.addView(cancelBotButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM));
         cancelBotButton.setOnClickListener(view -> {
+            if (katAsk != null) {
+                katAsk.run();
+                return;
+            }
             String text = messageEditText != null ? messageEditText.getText().toString() : "";
             int idx = text.indexOf(' ');
             if (idx == -1 || idx == text.length() - 1) {
@@ -5214,6 +5218,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         katBotButton.setVisibility(GONE);
         messageEditTextContainer.addView(katBotButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, DEFAULT_HEIGHT, 0));
         katBotButton.setOnClickListener(v -> mentionKatBot());
+        katBotButton.setOnLongClickListener(v -> parentFragment != null && parentFragment.katShowTools(v));
         updateKatBotButton();
     }
 
@@ -5255,11 +5260,15 @@ public class ChatActivityEnterView extends FrameLayout implements
         return katBotButton != null && katBotButton.getVisibility() == VISIBLE;
     }
 
+    private boolean isKatBotButtonWanted() {
+        return KatConfig.isBotButtonInChats() && !org.telegram.messenger.KatBotAccount.is(currentAccount);
+    }
+
     private void updateKatBotButton() {
-        if (katBotButton == null || KatConfig.isBotButtonInChats() == isKatBotButtonShown()) {
+        if (katBotButton == null || isKatBotButtonWanted() == isKatBotButtonShown()) {
             return;
         }
-        final boolean shown = KatConfig.isBotButtonInChats();
+        final boolean shown = isKatBotButtonWanted();
         katBotButton.setVisibility(shown ? VISIBLE : GONE);
         final FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) attachLayout.getLayoutParams();
         layoutParams.rightMargin = dp(shown ? DEFAULT_HEIGHT * 2 : DEFAULT_HEIGHT);
@@ -10691,6 +10700,80 @@ public class ChatActivityEnterView extends FrameLayout implements
             progressDrawable.startAnimation();
         } else {
             progressDrawable.stopAnimation();
+        }
+    }
+
+    private Runnable katAsk;
+    private KatAskDrawable katAskDrawable;
+
+    /**
+     * Kat: the button that erases an inline query is a send button instead while `send` isn't null (asking @HeyKatAI's AI is the
+     * first result). `dimmed`: it was pressed and the result to send hasn't come yet.
+     */
+    public void setKatAsk(Runnable send, boolean dimmed) {
+        if (cancelBotButton == null) {
+            return;
+        }
+        if ((katAsk != null) != (send != null)) {
+            if (send != null && katAskDrawable == null) {
+                katAskDrawable = new KatAskDrawable();
+            }
+            cancelBotButton.setImageDrawable(send != null ? katAskDrawable : progressDrawable);
+            cancelBotButton.setContentDescription(getString(send != null ? R.string.Send : R.string.Cancel));
+        }
+        katAsk = send;
+        if (katAskDrawable != null) {
+            katAskDrawable.setDimmed(dimmed);
+        }
+    }
+
+    /** As SendButton's new design: a white plane on a circle. */
+    private class KatAskDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Drawable plane = getContext().getResources().getDrawable(R.drawable.send_plane_24).mutate();
+        private boolean dimmed;
+
+        KatAskDrawable() {
+            plane.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+        }
+
+        void setDimmed(boolean dimmed) {
+            if (this.dimmed != dimmed) {
+                this.dimmed = dimmed;
+                invalidateSelf();
+            }
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            final float cx = getBounds().exactCenterX(), cy = getBounds().exactCenterY();
+            paint.setColor(getThemedColor(Theme.key_chat_messagePanelSend));
+            canvas.drawCircle(cx, cy, dp(19), paint);
+            final int x = Math.round(cx - plane.getIntrinsicWidth() / 2f), y = Math.round(cy - plane.getIntrinsicHeight() / 2f);
+            plane.setBounds(x, y, x + plane.getIntrinsicWidth(), y + plane.getIntrinsicHeight());
+            plane.setAlpha(dimmed ? 0x80 : 0xFF);
+            plane.draw(canvas);
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return dp(DEFAULT_HEIGHT);
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return dp(DEFAULT_HEIGHT);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {}
+
+        @Override
+        public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {}
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
         }
     }
 

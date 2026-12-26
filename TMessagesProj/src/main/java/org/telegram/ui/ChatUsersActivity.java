@@ -3499,7 +3499,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                     }
                     if (object != null) {
                         if (type == TYPE_KICKED) {
-                            userCell.setData(object, null, formatUserPermissions(bannedRights), position != lastRow - 1);
+                            userCell.setData(object, org.telegram.messenger.KatRoleBadges.nameWithBadge(currentAccount, currentChat, object), formatUserPermissions(bannedRights), position != lastRow - 1);
                         } else if (type == TYPE_BANNED) {
                             String role = null;
                             if (banned) {
@@ -3508,7 +3508,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                                     role = LocaleController.formatString(R.string.UserRemovedBy, UserObject.getUserName(user1));
                                 }
                             }
-                            userCell.setData(object, null, role, position != lastRow - 1);
+                            userCell.setData(object, org.telegram.messenger.KatRoleBadges.nameWithBadge(currentAccount, currentChat, object), role, position != lastRow - 1);
                         } else if (type == TYPE_ADMIN) {
                             String role = null;
                             if (creator) {
@@ -3523,7 +3523,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                                     }
                                 }
                             }
-                            userCell.setData(object, null, role, position != lastRow - 1);
+                            userCell.setData(object, org.telegram.messenger.KatRoleBadges.nameWithBadge(currentAccount, currentChat, object), role, position != lastRow - 1);
                         } else if (type == TYPE_USERS) {
                             CharSequence status;
                             if (showJoined && joined != 0) {
@@ -3531,7 +3531,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                             } else {
                                 status = null;
                             }
-                            userCell.setData(object, null, status, position != lastRow - 1);
+                            userCell.setData(object, org.telegram.messenger.KatRoleBadges.nameWithBadge(currentAccount, currentChat, object), status, position != lastRow - 1);
                         }
                     }
                     break;

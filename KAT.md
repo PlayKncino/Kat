@@ -52,6 +52,14 @@ Google Play (`7421` + `00` + un dígito) sale solo y siempre va en aumento.
 
 ## Funciones propias de Kat
 
+- Perfil fuera de la barra de abajo, arriba en Ajustes (`ID_KAT_PROFILE` en `SettingsActivity`; `MainTabsActivity` salta la pestaña); Ajustes de @HeyKatAI dentro de Ajustes de Kat
+- Velocidad: descarga Desactivado/Activado/Extremo (`FileLoadOperation`, partes de 512 KB), subida acelerada (`FileUploadOperation`) y modo red lenta (`ApplicationLoader.isConnectionSlow`); en Ajustes de Kat
+- Responder sin bajar si hay más de 10 mensajes debajo: `katKeepPlaceForReply` en `ChatActivity` (aviso con botón para bajar)
+- Tamaño de stickers 50–150 %: `KatConfig.stickerScale()` en `ChatMessageCell`
+- Favoritos de stickers sin límite de 5 (hasta 300 extra en el teléfono): `KatFaveStickers`, «Ver todos» en `EmojiView`
+- Fila flotante (`KatFloatRow`): mantener el botón de stickers/emoji/GIF y deslizar para enviar uno reciente (`KatQuickPicker`); las opciones de @HeyKatAI (burbuja de la lista y gato del chat) con el nombre bajo cada icono
+- Sticker de cita animado (webm de 3 s) si la cita lleva stickers animados: `exportAnimated` en `KatQuoteSticker`
+- Insignia PRO en grupos públicos aunque no seas miembro (`KatRoleBadges` + `answerRoleBadgesQuery` del bot)
 - ID y DC en el perfil: `ui/Cells/KatIdCell.java`, fila `katIdRow` en `ProfileActivity`; se quita en Ajustes de Kat
 - Quitar «Suelta para ir al siguiente chat sin leer» (canales y temas): `KatConfig.isPullToNextChat` en `ChatActivity`, se elige en Ajustes de Kat
 - "Detalles de mensaje" en el menú de un mensaje: `ui/Components/KatMessageDetailsSheet.java`, `OPTION_KAT_DETAILS` en `ChatActivity`

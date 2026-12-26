@@ -127,6 +127,8 @@ android {
                 abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
             }
             buildConfigField "boolean", "BUNDLE", "true"
+            // Play's automatic protection requires Android 7 (API 24); the APK keeps Android 6
+            minSdk 24
         }
         afat {
             ndk {

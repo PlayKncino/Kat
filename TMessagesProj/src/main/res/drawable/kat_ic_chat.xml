@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Kat: colored icon of the options of @HeyKatAI (open its chat) -->
+    <path android:fillColor="#FF2EA6FF" android:pathData="M12,3C6.95,3 3,6.58 3,11c0,2.2 0.98,4.18 2.6,5.62L5,21l4.3,-2.27C10.14,18.9 11.05,19 12,19c5.05,0 9,-3.58 9,-8S17.05,3 12,3z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8,12.2a1.2,1.2 0,1 1,0 -2.4a1.2,1.2 0,1 1,0 2.4zM12,12.2a1.2,1.2 0,1 1,0 -2.4a1.2,1.2 0,1 1,0 2.4zM16,12.2a1.2,1.2 0,1 1,0 -2.4a1.2,1.2 0,1 1,0 2.4z"/>
+</vector>

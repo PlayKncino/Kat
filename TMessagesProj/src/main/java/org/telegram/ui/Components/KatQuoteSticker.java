@@ -429,7 +429,22 @@ public class KatQuoteSticker {
             // a very long message is drawn already reduced: it would end at 512 px anyway
             final float scale = Math.min(1f, SIZE * 4 / (float) Math.max(w, h));
             final Bitmap full = Bitmap.createBitmap(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), Bitmap.Config.ARGB_8888);
-            final Canvas canvas = new Canvas(full);
+            drawInto(new Canvas(full), scale);
+            final Rect bounds = bounds(full);
+            if (bounds == null) {
+                full.recycle();
+                return null;
+            }
+            final Bitmap cropped = Bitmap.createBitmap(full, bounds.left, bounds.top, bounds.width(), bounds.height());
+            if (cropped != full) {
+                full.recycle();
+            }
+            return cropped;
+        }
+
+        void drawInto(Canvas canvas, float scale) {
+            final int pad = dp(8);
+            canvas.save();
             canvas.scale(scale, scale);
             canvas.translate(pad, pad);
             for (ChatMessageCell cell : cells) {
@@ -443,16 +458,34 @@ public class KatQuoteSticker {
                 }
                 canvas.translate(0, cell.getMeasuredHeight());
             }
-            final Rect bounds = bounds(full);
-            if (bounds == null) {
-                full.recycle();
-                return null;
+            canvas.restore();
+        }
+
+        static boolean isAnimated(MessageObject m) {
+            return m != null && (m.isAnimatedSticker() || m.isVideoSticker() || m.isAnimatedEmoji());
+        }
+
+        boolean hasAnimation() {
+            for (ChatMessageCell cell : cells) {
+                if (isAnimated(cell.getMessageObject())) {
+                    return true;
+                }
             }
-            final Bitmap cropped = Bitmap.createBitmap(full, bounds.left, bounds.top, bounds.width(), bounds.height());
-            if (cropped != full) {
-                full.recycle();
+            return false;
+        }
+
+        /** Where the moving stickers are drawn, in the picture drawn at `scale` (they may move outside of what is drawn now). */
+        void addAnimatedAreas(Rect into, float scale) {
+            final int pad = dp(8);
+            int y = 0;
+            for (ChatMessageCell cell : cells) {
+                final ImageReceiver image = cell.getPhotoImage();
+                if (isAnimated(cell.getMessageObject()) && image != null) {
+                    into.union(Math.round((pad + image.getImageX()) * scale), Math.round((pad + y + image.getImageY()) * scale),
+                        Math.round((pad + image.getImageX2()) * scale), Math.round((pad + y + image.getImageY2()) * scale));
+                }
+                y += cell.getMeasuredHeight();
             }
-            return cropped;
         }
     }
 
@@ -703,6 +736,13 @@ public class KatQuoteSticker {
             if (working || bitmap == null) {
                 return;
             }
+            if (sticker && host.hasAnimation()) {
+                working = true;
+                AndroidUtilities.cancelRunOnUIThread(redraw);
+                createButton.setLoading(true);
+                exportAnimated(500_000, 0);
+                return;
+            }
             working = true;
             AndroidUtilities.cancelRunOnUIThread(redraw);
             (sticker ? createButton : saveButton).setLoading(true);
@@ -734,6 +774,151 @@ public class KatQuoteSticker {
                     }
                 });
             });
+        }
+
+        private static final int FPS = 30, FRAMES = 90; // 3 seconds, the most a video sticker may last
+
+        /**
+         * With moving stickers in it: a video sticker (webm), made of what the bubbles show during 3 seconds. Videos
+         * stay as they are drawn (still).
+         */
+        private void exportAnimated(long bitrate, int attempt) {
+            final int height = host.contentHeight(), pad = dp(8);
+            final int w0 = host.cellWidth + pad * 2, h0 = height + pad * 2;
+            final float scale = Math.min(1f, SIZE * 2 / (float) Math.max(w0, h0));
+            final Bitmap full = Bitmap.createBitmap(Math.max(2, Math.round(w0 * scale)), Math.max(2, Math.round(h0 * scale)), Bitmap.Config.ARGB_8888);
+            final Canvas fullCanvas = new Canvas(full);
+            host.drawInto(fullCanvas, scale);
+            final Rect crop = bounds(full);
+            if (crop == null) {
+                full.recycle();
+                animatedFailed();
+                return;
+            }
+            host.addAnimatedAreas(crop, scale);
+            if (!crop.intersect(0, 0, full.getWidth(), full.getHeight())) {
+                full.recycle();
+                animatedFailed();
+                return;
+            }
+            final float s = SIZE / (float) Math.max(crop.width(), crop.height());
+            final int w = Math.max(2, Math.min(SIZE, Math.round(crop.width() * s)) & ~1), h = Math.max(2, Math.min(SIZE, Math.round(crop.height() * s)) & ~1);
+            final Bitmap target = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            final Canvas targetCanvas = new Canvas(target);
+            final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+            final Rect to = new Rect(0, 0, w, h);
+
+            final File dir = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "kat_stickers");
+            dir.mkdirs();
+            final long now = System.currentTimeMillis();
+            final File file = new File(dir, "quote_" + now + ".webm");
+            final File still = new File(dir, "quote_" + now + ".webp");
+            // the encoder works aside, while the frames are taken at their time (the stickers move by the clock)
+            final java.util.concurrent.ExecutorService encoder = java.util.concurrent.Executors.newSingleThreadExecutor();
+            final java.util.concurrent.ArrayBlockingQueue<java.nio.ByteBuffer> free = new java.util.concurrent.ArrayBlockingQueue<>(8);
+            for (int i = 0; i < 8; i++) {
+                free.add(java.nio.ByteBuffer.allocateDirect(w * h * 4));
+            }
+            final long[] ptr = new long[1];
+            final boolean[] bad = new boolean[1];
+            encoder.execute(() -> {
+                ptr[0] = org.telegram.messenger.video.WebmEncoder.katCreate(file.getAbsolutePath(), w, h, FPS, bitrate);
+                bad[0] = ptr[0] == 0;
+            });
+            final long start = android.os.SystemClock.elapsedRealtime();
+            final Runnable[] tick = new Runnable[1];
+            final int[] index = new int[1];
+            tick[0] = () -> {
+                if (closed || bad[0]) {
+                    encoder.execute(() -> {
+                        if (ptr[0] != 0) org.telegram.messenger.video.WebmEncoder.stop(ptr[0]);
+                        file.delete();
+                    });
+                    encoder.shutdown();
+                    full.recycle();
+                    target.recycle();
+                    if (!closed) {
+                        animatedFailed();
+                    }
+                    return;
+                }
+                java.nio.ByteBuffer buffer = null;
+                try {
+                    buffer = free.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS);
+                } catch (InterruptedException ignore) {
+                }
+                if (buffer == null) {
+                    bad[0] = true;
+                    AndroidUtilities.runOnUIThread(tick[0]);
+                    return;
+                }
+                full.eraseColor(0);
+                host.drawInto(fullCanvas, scale);
+                target.eraseColor(0);
+                targetCanvas.drawBitmap(full, crop, to, paint);
+                if (index[0] == 0) {
+                    preview.bitmap = target.copy(Bitmap.Config.ARGB_8888, false);
+                    preview.invalidate();
+                }
+                buffer.rewind();
+                target.copyPixelsToBuffer(buffer);
+                buffer.flip();
+                final java.nio.ByteBuffer frame = buffer;
+                encoder.execute(() -> {
+                    if (!bad[0] && !org.telegram.messenger.video.WebmEncoder.katWrite(ptr[0], frame, w, h)) {
+                        bad[0] = true;
+                    }
+                    free.offer(frame);
+                });
+                index[0]++;
+                if (index[0] < FRAMES) {
+                    final long next = start + index[0] * 1000L / FPS;
+                    AndroidUtilities.runOnUIThread(tick[0], Math.max(0, next - android.os.SystemClock.elapsedRealtime()));
+                    return;
+                }
+                // the first frame, still, to show it while it is sent
+                final Bitmap first = preview.bitmap;
+                encoder.execute(() -> {
+                    if (ptr[0] != 0) org.telegram.messenger.video.WebmEncoder.stop(ptr[0]);
+                    boolean stillOk = false;
+                    try (OutputStream os = new BufferedOutputStream(new FileOutputStream(still))) {
+                        stillOk = first != null && first.compress(Bitmap.CompressFormat.WEBP, 90, os);
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
+                    final long size = file.length();
+                    final boolean ok = !bad[0] && stillOk && size > 0;
+                    AndroidUtilities.runOnUIThread(() -> {
+                        full.recycle();
+                        target.recycle();
+                        if (closed) {
+                            return;
+                        }
+                        if (ok && size > 255 * 1024 && attempt < 3) {
+                            // too big for a sticker: once more, lighter
+                            file.delete();
+                            exportAnimated((long) (bitrate * (255 * 1024 / (double) size) * 0.85), attempt + 1);
+                            return;
+                        }
+                        if (!ok || size > 255 * 1024) {
+                            animatedFailed();
+                            return;
+                        }
+                        working = false;
+                        createButton.setLoading(false);
+                        dismiss();
+                        KatStickerActions.offer(chat, file, still, true, "\uD83D\uDCAC");
+                    });
+                });
+                encoder.shutdown();
+            };
+            AndroidUtilities.runOnUIThread(tick[0]);
+        }
+
+        private void animatedFailed() {
+            working = false;
+            createButton.setLoading(false);
+            failed();
         }
 
         @Override

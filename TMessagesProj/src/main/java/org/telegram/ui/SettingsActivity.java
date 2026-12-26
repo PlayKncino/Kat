@@ -475,6 +475,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
             presentFragment(new DebugSettingsActivity());
         });
+        // Kat: holding the version copies it
+        versionView.setOnLongClickListener(v -> {
+            AndroidUtilities.addToClipboard(versionView.getText());
+            BulletinFactory.of(this).createCopyBulletin(getString(R.string.TextCopied)).show();
+            return true;
+        });
 
         navigationBar = new View(context);
 //        fragmentView.addView(navigationBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
@@ -716,7 +722,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private ArrayList<Integer> accountNumbers = new ArrayList<>();
     private static final int ID_KAT_SETTINGS = 1000;
-    private static final int ID_KAT_BOT_SETTINGS = 1001;
+    private static final int ID_KAT_PROFILE = 1002;
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         if (searchItem.isSearchFieldVisible2()) {
@@ -799,6 +805,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
+        // Kat: the profile (no longer a tab) and Kat's settings come first
+        // (Kat: with your photo in place of an icon)
+        final UItem katProfile = SettingCell.Factory.of(ID_KAT_PROFILE, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.msg_openprofile, getString(R.string.KatMyProfile), getString(R.string.KatMyProfileInfo));
+        katProfile.object = getUserConfig().getCurrentUser();
+        items.add(katProfile);
+        items.add(SettingCell.Factory.of(ID_KAT_SETTINGS, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.notification, getString(R.string.KatSettings), getString(R.string.KatSettingsInfo)));
+        items.add(UItem.asShadow(null));
+
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
         items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
         items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
@@ -809,9 +823,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
         items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
 
-        items.add(UItem.asShadow(null));
-        items.add(SettingCell.Factory.of(ID_KAT_SETTINGS, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.notification, getString(R.string.KatSettings), getString(R.string.KatSettingsInfo)));
-        items.add(SettingCell.Factory.of(ID_KAT_BOT_SETTINGS, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.msg_bot, getString(R.string.KatBotSettings), getString(R.string.KatBotSettingsInfo)));
         items.add(UItem.asShadow(null));
         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
@@ -918,9 +929,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             case ID_KAT_SETTINGS:
                 presentSettingFragment(new KatSettingsActivity());
                 break;
-            case ID_KAT_BOT_SETTINGS:
-                KatDefaultChats.openBotSettings(currentAccount, this);
+            case ID_KAT_PROFILE: {
+                final Bundle args = new Bundle();
+                args.putLong("user_id", getUserConfig().getClientUserId());
+                args.putBoolean("my_profile", true);
+                presentFragment(new ProfileActivity(args));
                 break;
+            }
             case 1:
                 presentSettingFragment(new UserInfoActivity());
                 break;
@@ -1274,6 +1289,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         private final Background iconBackground;
         private final FrameLayout iconLayout;
         private final ImageView iconView;
+        private final BackupImageView photoView;
         private final LinearLayout textLayout;
         private final TextView titleView;
         private final TextView subtitleView;
@@ -1298,6 +1314,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             iconView = new ImageView(context);
             iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
             iconLayout.addView(iconView, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+
+            photoView = new BackupImageView(context);
+            photoView.setRoundRadius(dp(14));
+            photoView.setVisibility(View.GONE);
+            iconLayout.addView(photoView, LayoutHelper.createFrame(28, 28, Gravity.CENTER));
 
             textLayout = new LinearLayout(context);
             textLayout.setOrientation(VERTICAL);
@@ -1353,11 +1374,25 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             iconBackground.setColor(iconColorTop, iconColorBottom);
             iconView.setImageResource(icon);
+            iconView.setVisibility(View.VISIBLE);
+            photoView.setVisibility(View.GONE);
+            iconLayout.setBackground(iconBackground);
             titleView.setText(title);
             subtitleView.setVisibility((twoLines = !TextUtils.isEmpty(subtitle)) ? View.VISIBLE : View.GONE);
             subtitleView.setText(subtitle);
             setValue(value);
             updateColors();
+        }
+
+        /** Kat: a person's photo (round) in place of the icon. */
+        public void setUser(TLRPC.User user) {
+            final AvatarDrawable avatar = new AvatarDrawable();
+            avatar.setInfo(user);
+            photoView.setForUserOrChat(user, avatar);
+            photoView.setVisibility(View.VISIBLE);
+            iconView.setVisibility(View.GONE);
+            iconLayout.setBackground(null);
+            iconLayout.setVisibility(View.VISIBLE);
         }
 
         public void setValue(CharSequence value) {
@@ -1441,6 +1476,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     item.subtext,
                     item.textValue
                 );
+                if (item.object instanceof TLRPC.User) {
+                    ((SettingCell) view).setUser((TLRPC.User) item.object);
+                }
             }
 
             public static UItem of(int id, int iconColorTop, int iconColorBottom, int icon, CharSequence title) {

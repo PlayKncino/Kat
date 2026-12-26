@@ -16,7 +16,9 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.KatConfig;
 import org.telegram.messenger.KatDefaultChats;
 import org.telegram.messenger.MediaController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
@@ -51,6 +53,25 @@ public class KatSettingsActivity extends UniversalFragment {
     private static final int ID_CAMERA_LAST = 14;
 
     private static final int ID_INFO_ON_PHOTO = 15;
+    private static final int ID_BOT_SETTINGS = 16;
+    private static final int ID_KEEP_PLACE = 17;
+    private static final int ID_BOOST_OFF = 18;
+    private static final int ID_BOOST_ON = 19;
+    private static final int ID_BOOST_EXTREME = 20;
+    private static final int ID_UPLOAD_BOOST = 21;
+    private static final int ID_SLOW_NETWORK = 22;
+    private static final int ID_QUICK_STICKER = 23;
+    private static final int ID_PHOTO_HD = 24;
+    private static final int ID_VIDEO_NORMAL = 25;
+    private static final int ID_VIDEO_HIGH = 26;
+    private static final int ID_VIDEO_MAX = 27;
+    private static final int ID_STICKER_TIME = 28;
+    private static final int ID_STICKER_CHECKS = 29;
+    private static final int ID_STICKER_REPLIES = 32;
+    /** ID_CHATS_TAP + one of KatConfig.CHATS_TAP_*, ID_CHAT_TAP + one of KatConfig.CHAT_TAP_*. */
+    private static final int ID_CHATS_TAP = 40;
+    private static final int ID_CHAT_TAP = 50;
+
 
     private static final int REQUEST_IMPORT = 7301;
 
@@ -85,6 +106,8 @@ public class KatSettingsActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        items.add(UItem.asButton(ID_BOT_SETTINGS, R.drawable.msg_bot, getString(R.string.KatBotSettings)));
+        items.add(UItem.asShadow(getString(R.string.KatBotSettingsInfo)));
         items.add(UItem.asHeader(getString(R.string.KatSettingsChatList)));
         items.add(UItem.asCheck(ID_SAVED_MESSAGES, getString(R.string.KatSavedMessagesOnTop)).setChecked(KatConfig.isSavedMessagesOnTop()));
         items.add(UItem.asCheck(ID_BOT, getString(R.string.KatBotOnTop)).setChecked(KatConfig.isBotOnTop()));
@@ -92,6 +115,19 @@ public class KatSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.KatSettingsMessageField)));
         items.add(UItem.asCheck(ID_BOT_BUTTON, getString(R.string.KatBotButton)).setChecked(KatConfig.isBotButtonInChats()));
         items.add(UItem.asShadow(getString(R.string.KatBotButtonInfo)));
+        items.add(UItem.asHeader(getString(R.string.KatChatsTap)));
+        final int chatsTap = KatConfig.getInt(KatConfig.CHATS_TAP);
+        final int[] chatsTexts = {R.string.KatOptApp, R.string.KatOptAskIn, R.string.KatOptChat, R.string.KatToolsSettings};
+        for (int i = 0; i < chatsTexts.length; i++) {
+            items.add(UItem.asRadio(ID_CHATS_TAP + i, getString(chatsTexts[i])).setChecked(chatsTap == i));
+        }
+        items.add(UItem.asHeader(getString(R.string.KatChatTap)));
+        final int chatTap = KatConfig.getInt(KatConfig.CHAT_TAP);
+        final int[] chatTexts = {R.string.KatToolsInline, R.string.KatOptCount, R.string.KatOptTop, R.string.KatOptApp, R.string.KatToolsSettings};
+        for (int i = 0; i < chatTexts.length; i++) {
+            items.add(UItem.asRadio(ID_CHAT_TAP + i, getString(chatTexts[i])).setChecked(chatTap == i));
+        }
+        items.add(UItem.asShadow(getString(R.string.KatTapInfo)));
         items.add(UItem.asHeader(getString(R.string.KatRoundCamera)));
         items.add(UItem.asRadio(ID_CAMERA_FRONT, getString(R.string.KatRoundCameraFront)).setChecked(KatConfig.getRoundCamera() == KatConfig.ROUND_CAMERA_FRONT));
         items.add(UItem.asRadio(ID_CAMERA_REAR, getString(R.string.KatRoundCameraRear)).setChecked(KatConfig.getRoundCamera() == KatConfig.ROUND_CAMERA_REAR));
@@ -100,6 +136,40 @@ public class KatSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.KatSettingsChats)));
         items.add(UItem.asCheck(ID_NEXT_CHAT, getString(R.string.KatPullToNextChat)).setChecked(KatConfig.isPullToNextChat()));
         items.add(UItem.asShadow(getString(R.string.KatPullToNextChatInfo)));
+        items.add(UItem.asCheck(ID_KEEP_PLACE, getString(R.string.KatKeepPlaceOnReply)).setChecked(KatConfig.get(KatConfig.KEEP_PLACE_ON_REPLY)));
+        items.add(UItem.asShadow(getString(R.string.KatKeepPlaceOnReplyInfo)));
+        items.add(UItem.asHeader(getString(R.string.KatStickerSize)));
+        final int step = KatConfig.STICKER_SIZE_STEP;
+        items.add(UItem.asIntSlideView(1,
+            KatConfig.STICKER_SIZE_MIN / step, KatConfig.getInt(KatConfig.STICKER_SIZE) / step, KatConfig.STICKER_SIZE_MAX / step,
+            v -> (v * step) + "%",
+            v -> KatConfig.setInt(KatConfig.STICKER_SIZE, v * step)));
+        items.add(UItem.asShadow(getString(R.string.KatStickerSizeInfo)));
+        items.add(UItem.asHeader(getString(R.string.KatStickerStatus)));
+        items.add(UItem.asCheck(ID_STICKER_TIME, getString(R.string.KatStickerTime)).setChecked(KatConfig.get(KatConfig.STICKER_TIME)));
+        items.add(UItem.asCheck(ID_STICKER_CHECKS, getString(R.string.KatStickerChecks)).setChecked(KatConfig.get(KatConfig.STICKER_CHECKS)));
+        items.add(UItem.asCheck(ID_STICKER_REPLIES, getString(R.string.KatStickerReplies)).setChecked(KatConfig.get(KatConfig.STICKER_REPLIES)));
+        items.add(UItem.asShadow(getString(R.string.KatStickerStatusInfo)));
+        items.add(UItem.asCheck(ID_QUICK_STICKER, getString(R.string.KatQuickStickerReply)).setChecked(KatConfig.get(KatConfig.QUICK_STICKER_REPLY)));
+        items.add(UItem.asShadow(getString(R.string.KatQuickStickerReplyInfo)));
+        items.add(UItem.asHeader(getString(R.string.KatSendQuality)));
+        items.add(UItem.asCheck(ID_PHOTO_HD, getString(R.string.KatPhotoHd)).setChecked(SharedConfig.photoHighQualityDefault));
+        items.add(UItem.asShadow(getString(R.string.KatPhotoHdInfo)));
+        items.add(UItem.asHeader(getString(R.string.KatVideoQuality)));
+        final int video = KatConfig.getInt(KatConfig.VIDEO_QUALITY);
+        items.add(UItem.asRadio(ID_VIDEO_NORMAL, getString(R.string.KatQualityNormal)).setChecked(video == KatConfig.VIDEO_NORMAL));
+        items.add(UItem.asRadio(ID_VIDEO_HIGH, getString(R.string.KatQualityHigh)).setChecked(video == KatConfig.VIDEO_HIGH));
+        items.add(UItem.asRadio(ID_VIDEO_MAX, getString(R.string.KatQualityMax)).setChecked(video == KatConfig.VIDEO_MAX));
+        items.add(UItem.asShadow(getString(R.string.KatVideoQualityInfo)));
+        items.add(UItem.asHeader(getString(R.string.KatDownloadBoost)));
+        final int boost = KatConfig.getInt(KatConfig.DOWNLOAD_BOOST);
+        items.add(UItem.asRadio(ID_BOOST_OFF, getString(R.string.KatOff)).setChecked(boost == KatConfig.BOOST_OFF));
+        items.add(UItem.asRadio(ID_BOOST_ON, getString(R.string.KatOn)).setChecked(boost == KatConfig.BOOST_ON));
+        items.add(UItem.asRadio(ID_BOOST_EXTREME, getString(R.string.KatBoostExtreme)).setChecked(boost == KatConfig.BOOST_EXTREME));
+        items.add(UItem.asShadow(getString(R.string.KatDownloadBoostInfo)));
+        items.add(UItem.asCheck(ID_UPLOAD_BOOST, getString(R.string.KatUploadBoost)).setChecked(KatConfig.get(KatConfig.UPLOAD_BOOST)));
+        items.add(UItem.asCheck(ID_SLOW_NETWORK, getString(R.string.KatSlowNetwork)).setChecked(KatConfig.get(KatConfig.SLOW_NETWORK)));
+        items.add(UItem.asShadow(getString(R.string.KatSlowNetworkInfo)));
         items.add(UItem.asHeader(getString(R.string.KatSettingsGroups)));
         items.add(UItem.asCheck(ID_ROLE_BADGES, getString(R.string.KatRoleBadges)).setChecked(KatConfig.get(KatConfig.ROLE_BADGES)));
         items.add(UItem.asShadow(getString(R.string.KatRoleBadgesInfo)));
@@ -120,7 +190,54 @@ public class KatSettingsActivity extends UniversalFragment {
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id >= ID_CHATS_TAP && item.id <= ID_CHATS_TAP + KatConfig.CHATS_TAP_SETTINGS) {
+            KatConfig.setInt(KatConfig.CHATS_TAP, item.id - ID_CHATS_TAP);
+            listView.adapter.update(true);
+            return;
+        }
+        if (item.id >= ID_CHAT_TAP && item.id <= ID_CHAT_TAP + KatConfig.CHAT_TAP_SETTINGS) {
+            KatConfig.setInt(KatConfig.CHAT_TAP, item.id - ID_CHAT_TAP);
+            listView.adapter.update(true);
+            return;
+        }
         switch (item.id) {
+            case ID_BOT_SETTINGS:
+                KatDefaultChats.openBotSettings(currentAccount, this);
+                return;
+            case ID_KEEP_PLACE:
+            case ID_QUICK_STICKER:
+            case ID_UPLOAD_BOOST:
+            case ID_SLOW_NETWORK: {
+                final String key = item.id == ID_KEEP_PLACE ? KatConfig.KEEP_PLACE_ON_REPLY : item.id == ID_QUICK_STICKER ? KatConfig.QUICK_STICKER_REPLY
+                    : item.id == ID_UPLOAD_BOOST ? KatConfig.UPLOAD_BOOST : KatConfig.SLOW_NETWORK;
+                KatConfig.set(key, !KatConfig.get(key));
+                break;
+            }
+            case ID_STICKER_TIME:
+            case ID_STICKER_CHECKS:
+            case ID_STICKER_REPLIES: {
+                final String key = item.id == ID_STICKER_TIME ? KatConfig.STICKER_TIME : item.id == ID_STICKER_CHECKS ? KatConfig.STICKER_CHECKS : KatConfig.STICKER_REPLIES;
+                KatConfig.set(key, !KatConfig.get(key));
+                break;
+            }
+            case ID_PHOTO_HD:
+                SharedConfig.photoHighQualityDefault = !SharedConfig.photoHighQualityDefault;
+                MessagesController.getGlobalMainSettings().edit().putBoolean("photoHighQualityDefault", SharedConfig.photoHighQualityDefault).apply();
+                break;
+            case ID_VIDEO_NORMAL:
+            case ID_VIDEO_HIGH:
+            case ID_VIDEO_MAX:
+                KatConfig.setInt(KatConfig.VIDEO_QUALITY, item.id == ID_VIDEO_NORMAL ? KatConfig.VIDEO_NORMAL : item.id == ID_VIDEO_HIGH ? KatConfig.VIDEO_HIGH : KatConfig.VIDEO_MAX);
+                break;
+            case ID_BOOST_OFF:
+                KatConfig.setInt(KatConfig.DOWNLOAD_BOOST, KatConfig.BOOST_OFF);
+                break;
+            case ID_BOOST_ON:
+                KatConfig.setInt(KatConfig.DOWNLOAD_BOOST, KatConfig.BOOST_ON);
+                break;
+            case ID_BOOST_EXTREME:
+                KatConfig.setInt(KatConfig.DOWNLOAD_BOOST, KatConfig.BOOST_EXTREME);
+                break;
             case ID_BOT_BUTTON:
                 KatConfig.setBotButtonInChats(!KatConfig.isBotButtonInChats()); // the chats read it when shown again
                 break;

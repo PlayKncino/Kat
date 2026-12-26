@@ -5,6 +5,7 @@ import android.util.LongSparseArray;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
@@ -123,6 +124,19 @@ public class KatRoleBadges {
     public static boolean isKnown(int account, long chatId) {
         final Entry e = of(account).get(chatId);
         return e != null && e.known;
+    }
+
+    /** The name of a user followed by the badge of their role in a group, or null when they have none (lists of members). */
+    public static CharSequence nameWithBadge(int account, TLRPC.Chat chat, TLObject peer) {
+        if (!(peer instanceof TLRPC.User) || chat == null) {
+            return null;
+        }
+        final TLRPC.User user = (TLRPC.User) peer;
+        final int role = roleOf(account, chat, user.id);
+        if (role == NONE) {
+            return null;
+        }
+        return new android.text.SpannableStringBuilder(UserObject.getUserName(user)).append(" ").append(org.telegram.ui.Components.KatRoleBadgeSpan.of(role));
     }
 
     /** The badge of a user in a group, asking the bot when it isn't known or is old (UI thread). */
@@ -338,7 +352,9 @@ public class KatRoleBadges {
         }
         final TLRPC.TL_messages_getInlineBotResults req = new TLRPC.TL_messages_getInlineBotResults();
         req.bot = controller.getInputUser(bot);
-        req.peer = controller.getInputPeer(-chat.id);
+        // (from a public group one hasn't joined, Telegram may refuse that group as the place of the query: the bot reads the group
+        // from the query's text anyway, and answers outsiders only whether it is Pro)
+        req.peer = ChatObject.isNotInChat(chat) ? new TLRPC.TL_inputPeerSelf() : controller.getInputPeer(-chat.id);
         req.query = query;
         req.offset = "";
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {

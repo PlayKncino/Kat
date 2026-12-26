@@ -4123,6 +4123,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             }
         });
+        final KatFloatRow.Holder katQuick = new KatFloatRow.Holder(emojiButton, this::katQuickRow);
+        emojiButton.setOnTouchListener((v, e) -> katQuick.onTouch(e)); // Kat: quick sticker reply
         messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT, 2, 0, 0, 0));
         setEmojiButtonImage(false, false);
 
@@ -5217,9 +5219,80 @@ public class ChatActivityEnterView extends FrameLayout implements
         katBotButton.setContentDescription("@" + KatDefaultChats.BOT_USERNAME);
         katBotButton.setVisibility(GONE);
         messageEditTextContainer.addView(katBotButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, DEFAULT_HEIGHT, 0));
-        katBotButton.setOnClickListener(v -> mentionKatBot());
-        katBotButton.setOnLongClickListener(v -> parentFragment != null && parentFragment.katShowTools(v));
+        katBotButton.setOnClickListener(v -> {
+            if (parentFragment != null) {
+                parentFragment.katTap(); // the option chosen in Kat's settings
+            } else {
+                mentionKatBot();
+            }
+        });
+        final KatFloatRow.Holder katTools = new KatFloatRow.Holder(katBotButton, () -> {
+            final KatFloatRow row = parentFragment != null ? parentFragment.katToolsRow(katBotButton) : null;
+            return row == null ? null : row.above(topView);
+        });
+        katBotButton.setOnTouchListener((v, e) -> katTools.onTouch(e)); // Kat: its options float over it
         updateKatBotButton();
+    }
+
+    /** Kat: the recent stickers, emoji or GIFs (as the button shows now) floating over the button while it is held. */
+    private KatFloatRow katQuickRow() {
+        if (!KatConfig.get(KatConfig.QUICK_STICKER_REPLY) || parentFragment == null || isLiveComment || emojiButtonRestricted || dictTrashShown()
+            || emojiButton.isFormatMode() || editingMessageObject != null) {
+            return null;
+        }
+        final ChatActivityEnterViewAnimatedIconView.State state = emojiButton.getCurrentState();
+        final int mode;
+        if (state == ChatActivityEnterViewAnimatedIconView.State.STICKER && stickersEnabled) {
+            mode = KatQuickPicker.MODE_STICKER;
+        } else if (state == ChatActivityEnterViewAnimatedIconView.State.GIF && stickersEnabled) {
+            mode = KatQuickPicker.MODE_GIF;
+        } else if (state == ChatActivityEnterViewAnimatedIconView.State.SMILE && sendPlainEnabled) {
+            mode = KatQuickPicker.MODE_EMOJI;
+        } else {
+            return null;
+        }
+        final KatFloatRow row = KatQuickPicker.create(emojiButton, currentAccount, mode, resourcesProvider, this::katQuickSend);
+        return row == null ? null : row.above(topView); // (over the message being replied to, not on it)
+    }
+
+    private void katQuickSend(int mode, Object item, Object parent) {
+        if (mode == KatQuickPicker.MODE_EMOJI) {
+            final String code = (String) item;
+            Emoji.addRecentEmoji(code);
+            Emoji.saveRecentEmoji();
+            if (messageEditText != null && messageEditText.length() > 0) {
+                // with something written, the emoji goes where the cursor is
+                final int at = Math.max(0, messageEditText.getSelectionEnd());
+                messageEditText.getText().insert(at, Emoji.replaceEmoji(code, messageEditText.getPaint().getFontMetricsInt(), false));
+                return;
+            }
+            setFieldText(code);
+            sendMessage();
+        } else if (mode == KatQuickPicker.MODE_STICKER) {
+            onStickerSelected((TLRPC.Document) item, null, parent, null, false, true, 0, 0);
+        } else {
+            katSendGif((TLRPC.Document) item);
+        }
+    }
+
+    private void katSendGif(TLRPC.Document document) {
+        if (isInScheduleMode()) {
+            return;
+        }
+        if (slowModeTimer > 0) {
+            if (delegate != null) {
+                delegate.onUpdateSlowModeButton(slowModeButton, true, slowModeButton.getText());
+            }
+            return;
+        }
+        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
+            final TL_stories.StoryItem storyItem = delegate != null ? delegate.getReplyToStory() : null;
+            SendMessagesHelper.getInstance(currentAccount).sendSticker(document, null, dialog_id, null, null, replyingMessageObject, getThreadMessage(), storyItem, replyingQuote, null, true, 0, 0, false, "gif", parentFragment != null ? parentFragment.getMessageChatSendParams() : null, stars, getSendMonoForumPeerId(), getSendMessageSuggestionParams(), false);
+            MediaDataController.getInstance(currentAccount).addRecentGif(document, (int) (System.currentTimeMillis() / 1000), true);
+            if (delegate != null) {
+                delegate.onMessageSend(null, true, 0, 0, 0);
+            }
+        });
     }
 
     public void mentionKatBot() {

@@ -918,6 +918,22 @@ public class MediaDataController extends BaseController {
             return new ArrayList<>(recentStickers[type]);
         }
         ArrayList<TLRPC.Document> result = new ArrayList<>(arrayList.subList(0, Math.min(arrayList.size(), 20)));
+        if (type == TYPE_FAVE) {
+            // Kat: all of Telegram's favorites, then the ones Kat kept beyond its limit
+            result = new ArrayList<>(arrayList);
+            for (TLRPC.Document d : KatFaveStickers.get(currentAccount)) {
+                boolean known = false;
+                for (int i = 0; i < arrayList.size(); i++) {
+                    if (arrayList.get(i).id == d.id) {
+                        known = true;
+                        break;
+                    }
+                }
+                if (!known) {
+                    result.add(d);
+                }
+            }
+        }
         if (firstEmpty && !result.isEmpty() && !StickersAlert.DISABLE_STICKER_EDITOR) {
             result.add(0, new TLRPC.TL_documentEmpty());
         }
@@ -938,7 +954,7 @@ public class MediaDataController extends BaseController {
                 return true;
             }
         }
-        return false;
+        return KatFaveStickers.contains(currentAccount, document.id);
     }
 
     public void clearRecentStickers() {
@@ -980,10 +996,11 @@ public class MediaDataController extends BaseController {
         }
         int maxCount;
         if (type == TYPE_FAVE) {
+            KatFaveStickers.remove(currentAccount, document.id); // (Kat: re-added it is Telegram's again; removed, it is gone)
             if (remove) {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_STICKER, document, StickerSetBulletinLayout.TYPE_REMOVED_FROM_FAVORITES);
             } else {
-                boolean replace = recentStickers[type].size() > getMessagesController().maxFaveStickersCount;
+                boolean replace = false; // Kat: nothing is replaced, the oldest one stays in KatFaveStickers
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_STICKER, document, replace ? StickerSetBulletinLayout.TYPE_REPLACED_TO_FAVORITES : StickerSetBulletinLayout.TYPE_ADDED_TO_FAVORITES);
             }
             TLRPC.TL_messages_faveSticker req = new TLRPC.TL_messages_faveSticker();
@@ -1025,6 +1042,9 @@ public class MediaDataController extends BaseController {
         }
         if (recentStickers[type].size() > maxCount || remove) {
             TLRPC.Document old = remove ? document : recentStickers[type].remove(recentStickers[type].size() - 1);
+            if (type == TYPE_FAVE && !remove) {
+                KatFaveStickers.add(currentAccount, old);
+            }
             getMessagesStorage().getStorageQueue().postRunnable(() -> {
                 int cacheType;
                 if (type == TYPE_IMAGE) {

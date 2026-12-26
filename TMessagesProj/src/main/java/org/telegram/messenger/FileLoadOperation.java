@@ -308,6 +308,14 @@ public class FileLoadOperation {
             maxDownloadRequests = 4;
             maxDownloadRequestsBig = 4;
         }
+        final int katBoost = KatConfig.getInt(KatConfig.DOWNLOAD_BOOST);
+        if (katBoost != KatConfig.BOOST_OFF && !forceSmallChunk && !KatConfig.get(KatConfig.SLOW_NETWORK)) {
+            // Kat: bigger parts and more of them at once (Settings > Kat Messenger > Download speed)
+            // (512 KB at most: a 1 MB part fails when a paused download resumes from the middle of a megabyte)
+            downloadChunkSizeBig = 1024 * 512;
+            maxDownloadRequests = 8;
+            maxDownloadRequestsBig = katBoost == KatConfig.BOOST_EXTREME ? 16 : 8;
+        }
         if (isStory) {
             // On slow connections the first part of a visible story arrives sooner when parts are small.
             downloadChunkSizeBig = 1024 * 128;
@@ -857,8 +865,10 @@ public class FileLoadOperation {
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
-            downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
-            int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
+            // Kat: the download boost lifts the limits Telegram puts on accounts without Premium (the server may still slow them)
+            final int katBoost = KatConfig.get(KatConfig.SLOW_NETWORK) ? KatConfig.BOOST_OFF : KatConfig.getInt(KatConfig.DOWNLOAD_BOOST);
+            downloadConnectionsCount = premium || katBoost == KatConfig.BOOST_EXTREME ? ConnectionsManager.DownloadConnectionsCount : katBoost == KatConfig.BOOST_ON ? 4 : 2;
+            int byteBudget = (premium || katBoost == KatConfig.BOOST_EXTREME ? 16 : katBoost == KatConfig.BOOST_ON ? 8 : 2) * 1024 * 1024;
             currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
         }
     }

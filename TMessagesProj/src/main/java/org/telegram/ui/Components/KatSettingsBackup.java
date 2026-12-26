@@ -54,7 +54,8 @@ public class KatSettingsBackup {
     /** A backup that was read: the settings it has, and how many entries were left out. */
     public static class Backup {
         public final Map<String, Boolean> settings = new LinkedHashMap<>();
-        public int roundCamera = -1;   // (KatConfig.ROUND_CAMERA_*; -1: the backup doesn't say)
+        /** The settings of {@link KatConfig#INTS} it has, already checked to be in range. */
+        public final Map<String, Integer> ints = new LinkedHashMap<>();
         public int ignored;
         public long created;
     }
@@ -68,7 +69,9 @@ public class KatSettingsBackup {
         for (Map.Entry<String, Boolean> e : KatConfig.getAll().entrySet()) {
             settings.put(e.getKey(), e.getValue());
         }
-        settings.put(KatConfig.ROUND_CAMERA, KatConfig.getRoundCamera());
+        for (String key : KatConfig.INTS.keySet()) {
+            settings.put(key, KatConfig.getInt(key));
+        }
         final JSONObject root = new JSONObject();
         root.put(MARK, FORMAT);
         root.put("app", BuildVars.BUILD_VERSION_STRING);
@@ -115,14 +118,14 @@ public class KatSettingsBackup {
                 final Object value = settings.opt(key);
                 if (KatConfig.DEFAULTS.containsKey(key) && value instanceof Boolean) {
                     backup.settings.put(key, (Boolean) value);
-                } else if (KatConfig.ROUND_CAMERA.equals(key) && value instanceof Integer
-                    && (Integer) value >= KatConfig.ROUND_CAMERA_LAST && (Integer) value <= KatConfig.ROUND_CAMERA_REAR) {
-                    backup.roundCamera = (Integer) value;
+                } else if (KatConfig.INTS.containsKey(key) && value instanceof Integer
+                    && (Integer) value >= KatConfig.INTS.get(key)[1] && (Integer) value <= KatConfig.INTS.get(key)[2]) {
+                    backup.ints.put(key, (Integer) value);
                 } else {
                     backup.ignored++;
                 }
             }
-            return backup.settings.isEmpty() && backup.roundCamera < 0 ? null : backup;
+            return backup.settings.isEmpty() && backup.ints.isEmpty() ? null : backup;
         } catch (Throwable e) {
             FileLog.e(e);
             return null;
@@ -238,6 +241,14 @@ public class KatSettingsBackup {
             case KatConfig.ID_IN_PROFILES: return R.string.KatIdInProfiles;
             case KatConfig.STATUS_DOTS: return R.string.KatStatusDots;
             case KatConfig.ROLE_BADGES: return R.string.KatRoleBadges;
+            case KatConfig.INFO_ON_PHOTO: return R.string.KatInfoOnPhoto;
+            case KatConfig.KEEP_PLACE_ON_REPLY: return R.string.KatKeepPlaceOnReply;
+            case KatConfig.QUICK_STICKER_REPLY: return R.string.KatQuickStickerReply;
+            case KatConfig.UPLOAD_BOOST: return R.string.KatUploadBoost;
+            case KatConfig.SLOW_NETWORK: return R.string.KatSlowNetwork;
+            case KatConfig.ROUND_CAMERA: return R.string.KatRoundCamera;
+            case KatConfig.DOWNLOAD_BOOST: return R.string.KatDownloadBoost;
+            case KatConfig.STICKER_SIZE: return R.string.KatStickerSize;
         }
         return 0;
     }
@@ -270,19 +281,24 @@ public class KatSettingsBackup {
                 text.append("\n").append(onOff(next)).append(" · ").append(getString(R.string.KatBackupNoChange));
             }
         }
-        if (backup.roundCamera >= 0) {
-            final int now = KatConfig.getRoundCamera();
+        for (Map.Entry<String, Integer> e : backup.ints.entrySet()) {
+            final int name = nameOf(e.getKey());
+            if (name == 0) {
+                continue;
+            }
+            final int now = KatConfig.getInt(e.getKey());
+            final int next = e.getValue();
             if (text.length() > 0) {
                 text.append("\n\n");
             }
             final int start = text.length();
-            text.append(getString(R.string.KatRoundCamera));
-            if (now != backup.roundCamera) {
+            text.append(getString(name));
+            if (now != next) {
                 changes++;
                 text.setSpan(new StyleSpan(Typeface.BOLD), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                text.append("\n").append(cameraName(now)).append("  →  ").append(cameraName(backup.roundCamera));
+                text.append("\n").append(valueName(e.getKey(), now)).append("  →  ").append(valueName(e.getKey(), next));
             } else {
-                text.append("\n").append(cameraName(now)).append(" · ").append(getString(R.string.KatBackupNoChange));
+                text.append("\n").append(valueName(e.getKey(), now)).append(" · ").append(getString(R.string.KatBackupNoChange));
             }
         }
         if (backup.ignored > 0) {
@@ -296,7 +312,9 @@ public class KatSettingsBackup {
         } else {
             builder.setPositiveButton(getString(R.string.KatBackupApply), (d, w) -> {
                 KatConfig.setAll(backup.settings);
-                KatConfig.setRoundCamera(backup.roundCamera);   // (-1 changes nothing)
+                for (Map.Entry<String, Integer> e : backup.ints.entrySet()) {
+                    KatConfig.setInt(e.getKey(), e.getValue());
+                }
                 if (onApplied != null) {
                     onApplied.run();
                 }
@@ -307,8 +325,17 @@ public class KatSettingsBackup {
         fragment.showDialog(builder.create());
     }
 
-    private static String cameraName(int camera) {
-        return getString(camera == KatConfig.ROUND_CAMERA_FRONT ? R.string.KatRoundCameraFront : camera == KatConfig.ROUND_CAMERA_REAR ? R.string.KatRoundCameraRear : R.string.KatRoundCameraLast);
+    /** How a value of {@link KatConfig#INTS} reads in the list. */
+    public static String valueName(String key, int value) {
+        switch (key) {
+            case KatConfig.ROUND_CAMERA:
+                return getString(value == KatConfig.ROUND_CAMERA_FRONT ? R.string.KatRoundCameraFront : value == KatConfig.ROUND_CAMERA_REAR ? R.string.KatRoundCameraRear : R.string.KatRoundCameraLast);
+            case KatConfig.DOWNLOAD_BOOST:
+                return getString(value == KatConfig.BOOST_EXTREME ? R.string.KatBoostExtreme : value == KatConfig.BOOST_ON ? R.string.KatOn : R.string.KatOff);
+            case KatConfig.STICKER_SIZE:
+                return value + "%";
+        }
+        return String.valueOf(value);
     }
 
     private static String onOff(boolean value) {

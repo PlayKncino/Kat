@@ -1330,6 +1330,28 @@ public class ChatActivity extends BaseFragment implements
     // Kat: the messages being forwarded go without "Forwarded from" ("Forward without quoting")
     private boolean katForwardNoQuote;
 
+    /**
+     * Kat: a reply sent while reading far above the end (more than 10 messages below, or the end not even loaded) leaves
+     * the chat where it is; with 10 or fewer the chat goes down as usual. A bulletin offers to go to the reply.
+     */
+    private boolean katKeepPlaceForReply(MessageObject sent) {
+        if (sent == null || !sent.isOut() || !sent.isReply() || chatMode != MODE_DEFAULT || !KatConfig.get(KatConfig.KEEP_PLACE_ON_REPLY)) {
+            return false;
+        }
+        if (!forwardEndReached[0]) {
+            return true;
+        }
+        if (chatLayoutManager == null || chatAdapter == null) {
+            return false;
+        }
+        final int bottomVisible = chatLayoutManager.findFirstVisibleItemPosition();
+        return bottomVisible != RecyclerView.NO_POSITION && bottomVisible - chatAdapter.messagesStartRow > 10;
+    }
+
+    private void katShowReplyKeptBulletin() {
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.forward, getString(R.string.KatReplySent), getString(R.string.ViewAction), () -> scrollToLastMessage(true, false)).show();
+    }
+
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
             NotificationCenter.threadMessagesRead,
@@ -3439,6 +3461,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        org.telegram.ui.Components.KatFloatRow.dismissOpen();
         KatRoleBadges.removeListener(katRolesListener);
         AndroidUtilities.cancelRunOnUIThread(addToChatsOfferEnd); // [NEWS-ADD-CHATS]
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
@@ -26872,6 +26895,7 @@ public class ChatActivity extends BaseFragment implements
         long currentUserId = getUserConfig().getClientUserId();
         boolean updateChat = false;
         boolean hasFromMe = false;
+        boolean katKeptPlace = false;
         boolean isAd = false;
 
         if (chatListItemAnimator != null) {
@@ -27143,6 +27167,10 @@ public class ChatActivity extends BaseFragment implements
                     needAnimateToMessage = obj;
                 }
                 if (obj.isOut() && obj.wasJustSent) {
+                    if (katKeepPlaceForReply(obj)) {
+                        katShowReplyKeptBulletin();
+                        continue;
+                    }
                     scrollToLastMessage(true, false);
                     return;
                 }
@@ -27412,9 +27440,13 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 if (obj.isOut() && !(obj.messageOwner.action instanceof TLRPC.TL_messageActionTodoCompletions || obj.messageOwner.action instanceof TLRPC.TL_messageActionTodoAppendTasks) && !obj.messageOwner.from_scheduled) {
-                    removeUnreadPlane(true);
-                    hideInfoView();
-                    hasFromMe = true;
+                    if (obj.wasJustSent && katKeepPlaceForReply(obj)) {
+                        katKeptPlace = true;
+                    } else {
+                        removeUnreadPlane(true);
+                        hideInfoView();
+                        hasFromMe = true;
+                    }
                 }
 
                 if (!MessageObject.isEphemeralMessageId(messageId)) {
@@ -27618,6 +27650,9 @@ public class ChatActivity extends BaseFragment implements
                             }
                         }
                     } else {
+                        if (katKeptPlace) {
+                            katShowReplyKeptBulletin();
+                        }
                         if (newUnreadMessageCount != 0 && sideControlsButtonsLayout != null) {
                             if (prevSetUnreadCount != newUnreadMessageCount) {
                                 prevSetUnreadCount = newUnreadMessageCount;
@@ -28885,6 +28920,7 @@ public class ChatActivity extends BaseFragment implements
     long startMs;
     @Override
     public void onTransitionAnimationStart(boolean isOpen, boolean backward) {
+        org.telegram.ui.Components.KatFloatRow.dismissOpen();
         super.onTransitionAnimationStart(isOpen, backward);
         startMs = System.currentTimeMillis();
         int[] alowedNotifications = null;
@@ -31736,6 +31772,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        org.telegram.ui.Components.KatFloatRow.dismissOpen();
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
@@ -48266,24 +48303,88 @@ public class ChatActivity extends BaseFragment implements
 
     /** Held the button of @HeyKatAI: Kat's own tools for this chat. */
     public boolean katShowTools(View button) {
-        if (chatMode != MODE_DEFAULT || getParentActivity() == null) {
+        final org.telegram.ui.Components.KatFloatRow row = katToolsRow(button);
+        if (row == null) {
             return false;
         }
-        final boolean group = currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat) && !ChatObject.isMonoForum(currentChat);
-        final ItemOptions options = ItemOptions.makeOptions(this, button);
-        if (group) {
-            options.add(R.drawable.msg_stats, getString(R.string.KatMyCount), this::katShowMyCount)
-                .add(R.drawable.msg_premium_badge, getString(R.string.KatTop), this::katShowTop);
-        }
-        options.add(R.drawable.msg_bot, getString(R.string.KatToolsApp), () -> org.telegram.messenger.KatDefaultChats.openBotApp(currentAccount, this));
-        if (!group) {
-            options.add(R.drawable.msg_settings, getString(R.string.KatToolsSettings), () -> org.telegram.messenger.KatDefaultChats.openBotSettings(currentAccount, this));
-        } else if (org.telegram.ui.Components.KatGroupBotCell.isAvailable(currentChat) && KatRoleBadges.canEdit(currentAccount, currentChat.id)) {
-            // (who may change the bot's settings of this group, as its Kat section in the group's settings)
-            options.add(R.drawable.msg_settings, getString(R.string.KatToolsGroupSettings), () -> org.telegram.messenger.KatDefaultChats.openBotGroupSettings(currentAccount, this, currentChat));
-        }
-        options.show();
+        row.show();
+        row.release(); // (opened without a held finger: it waits for a tap)
         return true;
+    }
+
+    /** Kat's own tools for this chat, floating over the button of @HeyKatAI (hold it and slide, or tap one). */
+    public org.telegram.ui.Components.KatFloatRow katToolsRow(View button) {
+        if (chatMode != MODE_DEFAULT || getParentActivity() == null) {
+            return null;
+        }
+        final boolean group = currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat) && !ChatObject.isMonoForum(currentChat);
+        final ArrayList<org.telegram.ui.Components.KatFloatRow.Item> items = new ArrayList<>();
+        if (chatActivityEnterView != null) {
+            katToolItem(items, R.drawable.kat_ic_ask, org.telegram.ui.Components.KatFloatRow.VIOLET, R.string.KatToolsInline, () -> katChatAction(org.telegram.messenger.KatConfig.CHAT_TAP_INLINE));
+        }
+        if (group) {
+            katToolItem(items, R.drawable.kat_ic_stats, org.telegram.ui.Components.KatFloatRow.ORANGE, R.string.KatOptCount, () -> katChatAction(org.telegram.messenger.KatConfig.CHAT_TAP_COUNT));
+            katToolItem(items, R.drawable.kat_ic_trophy, org.telegram.ui.Components.KatFloatRow.GOLD, R.string.KatOptTop, () -> katChatAction(org.telegram.messenger.KatConfig.CHAT_TAP_TOP));
+        }
+        katToolItem(items, R.drawable.kat_ic_app, org.telegram.ui.Components.KatFloatRow.BLUE, R.string.KatOptApp, () -> katChatAction(org.telegram.messenger.KatConfig.CHAT_TAP_APP));
+        if (!group) {
+            katToolItem(items, R.drawable.kat_ic_settings, org.telegram.ui.Components.KatFloatRow.GREY, R.string.KatToolsSettings, () -> katChatAction(org.telegram.messenger.KatConfig.CHAT_TAP_SETTINGS));
+        } else if (katCanEditGroupBot()) {
+            // (who may change the bot's settings of this group, as its Kat section in the group's settings)
+            katToolItem(items, R.drawable.kat_ic_settings, org.telegram.ui.Components.KatFloatRow.GREY, R.string.KatToolsSettings, () -> katChatAction(org.telegram.messenger.KatConfig.CHAT_TAP_SETTINGS));
+        }
+        return new org.telegram.ui.Components.KatFloatRow(button, items, 44, themeDelegate).blurBehind();
+    }
+
+    private boolean katIsGroupForTools() {
+        return currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat) && !ChatObject.isMonoForum(currentChat);
+    }
+
+    private boolean katCanEditGroupBot() {
+        return org.telegram.ui.Components.KatGroupBotCell.isAvailable(currentChat) && KatRoleBadges.canEdit(currentAccount, currentChat.id);
+    }
+
+    /** A tap on the button of @HeyKatAI: the option chosen in Kat's settings (one only for groups writes to the bot elsewhere). */
+    public void katTap() {
+        katChatAction(org.telegram.messenger.KatConfig.getInt(org.telegram.messenger.KatConfig.CHAT_TAP));
+    }
+
+    private void katChatAction(int action) {
+        final boolean group = katIsGroupForTools();
+        switch (action) {
+            case org.telegram.messenger.KatConfig.CHAT_TAP_COUNT:
+                if (group) {
+                    katShowMyCount();
+                    return;
+                }
+                break;
+            case org.telegram.messenger.KatConfig.CHAT_TAP_TOP:
+                if (group) {
+                    katShowTop();
+                    return;
+                }
+                break;
+            case org.telegram.messenger.KatConfig.CHAT_TAP_APP:
+                org.telegram.messenger.KatDefaultChats.openBotApp(currentAccount, this);
+                return;
+            case org.telegram.messenger.KatConfig.CHAT_TAP_SETTINGS:
+                if (!group) {
+                    org.telegram.messenger.KatDefaultChats.openBotSettings(currentAccount, this);
+                    return;
+                }
+                if (katCanEditGroupBot()) {
+                    org.telegram.messenger.KatDefaultChats.openBotGroupSettings(currentAccount, this, currentChat);
+                    return;
+                }
+                break;
+        }
+        if (chatActivityEnterView != null) {
+            chatActivityEnterView.mentionKatBot();
+        }
+    }
+
+    private void katToolItem(ArrayList<org.telegram.ui.Components.KatFloatRow.Item> items, int icon, int color, int text, Runnable action) {
+        items.add(new org.telegram.ui.Components.KatFloatRow.Item(org.telegram.ui.Components.KatFloatRow.colorIconBubble(getContext(), icon, color, themeDelegate), getString(text), action));
     }
 
     private void katShowTop() {

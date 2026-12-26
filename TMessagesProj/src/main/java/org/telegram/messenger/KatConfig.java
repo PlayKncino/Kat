@@ -23,10 +23,47 @@ public class KatConfig {
     public static final String STATUS_DOTS = "status_dots";
     public static final String ROLE_BADGES = "role_badges";
     public static final String INFO_ON_PHOTO = "info_on_photo";
+    public static final String KEEP_PLACE_ON_REPLY = "keep_place_on_reply";
+    public static final String UPLOAD_BOOST = "upload_boost";
+    public static final String SLOW_NETWORK = "slow_network";
+    public static final String QUICK_STICKER_REPLY = "quick_sticker_reply";
+    /** What a sticker shows beside it: its time, its ticks and its counter of replies. */
+    public static final String STICKER_TIME = "sticker_time";
+    public static final String STICKER_CHECKS = "sticker_checks";
+    public static final String STICKER_REPLIES = "sticker_replies";
 
     /** Which camera opens to record a round video: the last one used, or always the same. Not a switch, so not in DEFAULTS. */
     public static final String ROUND_CAMERA = "round_camera";
     public static final int ROUND_CAMERA_LAST = 0, ROUND_CAMERA_FRONT = 1, ROUND_CAMERA_REAR = 2;
+
+    /** How much faster files download: as Telegram does (0), with bigger and more parts (1), or as a Premium account (2). */
+    public static final String DOWNLOAD_BOOST = "download_boost";
+    public static final int BOOST_OFF = 0, BOOST_ON = 1, BOOST_EXTREME = 2;
+
+    /** Stickers in chats, in percent of Telegram's size. */
+    public static final String STICKER_SIZE = "sticker_size";
+    public static final int STICKER_SIZE_MIN = 20, STICKER_SIZE_MAX = 200, STICKER_SIZE_STEP = 5;
+
+    /** How much a sent video may keep of its quality: as Telegram (0), twice as much (1), or as the original (2). */
+    public static final String VIDEO_QUALITY = "video_quality";
+    public static final int VIDEO_NORMAL = 0, VIDEO_HIGH = 1, VIDEO_MAX = 2;
+
+    /** What a tap on the button of @HeyKatAI does in the list of chats, and inside a chat (holding it shows all). */
+    public static final String CHATS_TAP = "chats_tap";
+    public static final int CHATS_TAP_APP = 0, CHATS_TAP_INLINE = 1, CHATS_TAP_CHAT = 2, CHATS_TAP_SETTINGS = 3;
+    public static final String CHAT_TAP = "chat_tap";
+    public static final int CHAT_TAP_INLINE = 0, CHAT_TAP_COUNT = 1, CHAT_TAP_TOP = 2, CHAT_TAP_APP = 3, CHAT_TAP_SETTINGS = 4;
+
+    /** The settings that are numbers: default, lowest and highest value. Backups and the reset use this list too. */
+    public static final Map<String, int[]> INTS = new LinkedHashMap<>();
+    static {
+        INTS.put(ROUND_CAMERA, new int[]{ROUND_CAMERA_LAST, ROUND_CAMERA_LAST, ROUND_CAMERA_REAR});
+        INTS.put(DOWNLOAD_BOOST, new int[]{BOOST_OFF, BOOST_OFF, BOOST_EXTREME});
+        INTS.put(CHATS_TAP, new int[]{CHATS_TAP_APP, CHATS_TAP_APP, CHATS_TAP_SETTINGS});
+        INTS.put(CHAT_TAP, new int[]{CHAT_TAP_INLINE, CHAT_TAP_INLINE, CHAT_TAP_SETTINGS});
+        INTS.put(VIDEO_QUALITY, new int[]{VIDEO_NORMAL, VIDEO_NORMAL, VIDEO_MAX});
+        INTS.put(STICKER_SIZE, new int[]{100, STICKER_SIZE_MIN, STICKER_SIZE_MAX});
+    }
 
     /** Every setting with its default value, in the order they are shown. */
     public static final Map<String, Boolean> DEFAULTS = new LinkedHashMap<>();
@@ -39,6 +76,13 @@ public class KatConfig {
         DEFAULTS.put(STATUS_DOTS, true);
         DEFAULTS.put(ROLE_BADGES, true);
         DEFAULTS.put(INFO_ON_PHOTO, true);
+        DEFAULTS.put(KEEP_PLACE_ON_REPLY, true);
+        DEFAULTS.put(QUICK_STICKER_REPLY, true);
+        DEFAULTS.put(STICKER_TIME, true);
+        DEFAULTS.put(STICKER_CHECKS, true);
+        DEFAULTS.put(STICKER_REPLIES, true);
+        DEFAULTS.put(UPLOAD_BOOST, false);
+        DEFAULTS.put(SLOW_NETWORK, false);
     }
 
     private static volatile SharedPreferences preferences;
@@ -59,6 +103,37 @@ public class KatConfig {
         if (DEFAULTS.containsKey(key)) {
             prefs().edit().putBoolean(key, value).apply();
         }
+    }
+
+    /** A setting of {@link #INTS}, always within its range. */
+    public static int getInt(String key) {
+        final int[] d = INTS.get(key);
+        if (d == null) {
+            return 0;
+        }
+        final int v = prefs().getInt(key, d[0]);
+        return v < d[1] || v > d[2] ? d[0] : v;
+    }
+
+    /** Sets a setting of {@link #INTS}; a value out of its range changes nothing. */
+    public static void setInt(String key, int value) {
+        final int[] d = INTS.get(key);
+        if (d != null && value >= d[1] && value <= d[2]) {
+            prefs().edit().putInt(key, value).apply();
+            if (STICKER_SIZE.equals(key)) {
+                stickerScale = value / 100f;
+            }
+        }
+    }
+
+    private static float stickerScale = -1;
+
+    /** {@link #STICKER_SIZE} as a factor; read while drawing, so it is kept in memory. */
+    public static float stickerScale() {
+        if (stickerScale < 0) {
+            stickerScale = getInt(STICKER_SIZE) / 100f;
+        }
+        return stickerScale;
     }
 
     /** The current value of every setting. */
@@ -87,8 +162,11 @@ public class KatConfig {
         for (String key : DEFAULTS.keySet()) {
             editor.remove(key);
         }
-        editor.remove(ROUND_CAMERA);
+        for (String key : INTS.keySet()) {
+            editor.remove(key);
+        }
         editor.apply();
+        stickerScale = -1;
         afterChange();
     }
 
@@ -98,13 +176,11 @@ public class KatConfig {
     }
 
     public static int getRoundCamera() {
-        return prefs().getInt(ROUND_CAMERA, ROUND_CAMERA_LAST);
+        return getInt(ROUND_CAMERA);
     }
 
     public static void setRoundCamera(int camera) {
-        if (camera >= ROUND_CAMERA_LAST && camera <= ROUND_CAMERA_REAR) {
-            prefs().edit().putInt(ROUND_CAMERA, camera).apply();
-        }
+        setInt(ROUND_CAMERA, camera);
     }
 
     /** The camera a new round video opens with. */

@@ -10498,6 +10498,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             katProChip.requestLayout();
             katProChip.invalidate();
         }
+        if (id == chatId && listAdapter != null && membersStartRow >= 0 && membersEndRow > membersStartRow) {
+            listAdapter.notifyItemRangeChanged(membersStartRow, membersEndRow - membersStartRow); // (the badges of the members)
+        }
     };
 
     // Kat: whether this group shows its "Grupo Pro" tag (@HeyKatAI says who sees it)
@@ -15189,7 +15192,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         userCell.setAdminRole(role, isAdmin, isOwner, showAddTag, v -> {
                             TagEditCell.showInfoSheet(getContext(), currentAccount, getDialogId(), user, finalRole, isAdmin, isOwner, canEditAdmin, resourceProvider);
                         });
-                        userCell.setData(user, null, null, 0, position != membersEndRow - 1);
+                        userCell.setData(user, org.telegram.messenger.KatRoleBadges.nameWithBadge(currentAccount, getMessagesController().getChat(chatId), user), null, 0, position != membersEndRow - 1);
                     }
                     break;
                 case VIEW_TYPE_BOTTOM_PADDING:

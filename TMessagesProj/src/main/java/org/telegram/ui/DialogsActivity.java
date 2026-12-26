@@ -510,6 +510,49 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
     private FragmentFloatingButton katBotButton;
+
+    /** Held the bubble of @HeyKatAI: the bot from any chat (inline), its chat and its settings, floating over it. */
+    private org.telegram.ui.Components.KatFloatRow katBotMenuRow(View button) {
+        if (getParentActivity() == null) {
+            return null;
+        }
+        final ArrayList<org.telegram.ui.Components.KatFloatRow.Item> items = new ArrayList<>();
+        final int[] icons = {R.drawable.kat_ic_app, R.drawable.kat_ic_ask, R.drawable.kat_ic_chat, R.drawable.kat_ic_settings};
+        final int[][] options = {
+            {R.string.KatOptApp, org.telegram.ui.Components.KatFloatRow.BLUE},
+            {R.string.KatOptAskIn, org.telegram.ui.Components.KatFloatRow.VIOLET},
+            {R.string.KatOptChat, org.telegram.ui.Components.KatFloatRow.GREEN},
+            {R.string.KatToolsSettings, org.telegram.ui.Components.KatFloatRow.GREY}
+        };
+        final Runnable[] actions = {
+            () -> katChatsAction(org.telegram.messenger.KatConfig.CHATS_TAP_APP),
+            () -> katChatsAction(org.telegram.messenger.KatConfig.CHATS_TAP_INLINE),
+            () -> katChatsAction(org.telegram.messenger.KatConfig.CHATS_TAP_CHAT),
+            () -> katChatsAction(org.telegram.messenger.KatConfig.CHATS_TAP_SETTINGS)
+        };
+        for (int i = 0; i < options.length; i++) {
+            items.add(new org.telegram.ui.Components.KatFloatRow.Item(org.telegram.ui.Components.KatFloatRow.colorIconBubble(getContext(), icons[i], options[i][1], getResourceProvider()), getString(options[i][0]), actions[i]));
+        }
+        return new org.telegram.ui.Components.KatFloatRow(button, items, 44, getResourceProvider()).around();
+    }
+
+    /** One of the options of @HeyKatAI in the list of chats; a tap on its bubble does the one chosen in Kat's settings. */
+    private void katChatsAction(int action) {
+        switch (action) {
+            case org.telegram.messenger.KatConfig.CHATS_TAP_INLINE:
+                KatDefaultChats.pickChatForInline(currentAccount, this);
+                break;
+            case org.telegram.messenger.KatConfig.CHATS_TAP_CHAT:
+                KatDefaultChats.openBotChat(currentAccount, this);
+                break;
+            case org.telegram.messenger.KatConfig.CHATS_TAP_SETTINGS:
+                KatDefaultChats.openBotSettings(currentAccount, this);
+                break;
+            default:
+                KatDefaultChats.openBotApp(currentAccount, this);
+                break;
+        }
+    }
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -2982,6 +3025,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        org.telegram.ui.Components.KatFloatRow.dismissOpen();
         AndroidUtilities.cancelRunOnUIThread(resortAfterTopicsLoaded);
         endListViews();
         super.onFragmentDestroy();
@@ -4677,7 +4721,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             katBotButton = new FragmentFloatingButton(context, resourceProvider, true);
             katBotButton.setContentDescription("@" + KatDefaultChats.BOT_USERNAME);
             katBotButton.setImageResource(R.drawable.kat_bot);
-            katBotButton.setOnClickListener(v -> KatDefaultChats.openBotApp(currentAccount, this));
+            katBotButton.setOnClickListener(v -> katChatsAction(org.telegram.messenger.KatConfig.getInt(org.telegram.messenger.KatConfig.CHATS_TAP)));
+            final org.telegram.ui.Components.KatFloatRow.Holder katMenu = new org.telegram.ui.Components.KatFloatRow.Holder(katBotButton, () -> katBotMenuRow(katBotButton));
+            katBotButton.setOnTouchListener((v, e) -> katMenu.onTouch(e));
             contentView.addView(katBotButton, FragmentFloatingButton.createSubButtonLayoutParams());
         } else {
             katBotButton = null;
@@ -7257,6 +7303,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onPause() {
+        org.telegram.ui.Components.KatFloatRow.dismissOpen();
         super.onPause();
         endListViews();
         if (storiesBulletin != null) {

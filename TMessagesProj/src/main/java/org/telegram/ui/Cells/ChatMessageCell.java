@@ -276,6 +276,29 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private final static int TIME_APPEAR_MS = 200;
     private final static int UPLOADING_ALLOWABLE_ERROR = 1024 * 1024;
     private final static int STICKER_STATUS_OFFSET = 6;
+
+    /** Kat: a sticker whose time, ticks and replies follow Kat's settings. */
+    private boolean katStickerStatus() {
+        return currentMessageObject != null && currentMessageObject.isAnyKindOfSticker() && !currentMessageObject.katQuote;
+    }
+
+    private boolean katStickerHidesTime() {
+        return katStickerStatus() && !org.telegram.messenger.KatConfig.get(org.telegram.messenger.KatConfig.STICKER_TIME);
+    }
+
+    private boolean katStickerHidesChecks() {
+        return katStickerStatus() && !org.telegram.messenger.KatConfig.get(org.telegram.messenger.KatConfig.STICKER_CHECKS);
+    }
+
+    private boolean katStickerHidesReplies() {
+        return katStickerStatus() && !org.telegram.messenger.KatConfig.get(org.telegram.messenger.KatConfig.STICKER_REPLIES);
+    }
+
+    /** Kat: nothing is left to draw beside the sticker. */
+    private boolean katStickerShowsNothing() {
+        return katStickerStatus() && katStickerHidesTime() && (katStickerHidesChecks() || !currentMessageObject.isOutOwner())
+            && currentRepliesString == null && !isPinned;
+    }
     private final static float EPHEMERAL_HINT_HEIGHT = 25f;
 
     public boolean clipToGroupBounds;
@@ -9096,6 +9119,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     } else {
                         maxHeight = maxWidth = (int) (Math.min(getParentWidth(), AndroidUtilities.displaySize.y) * 0.5f);
                     }
+                    if (!messageObject.isAnimatedEmoji() && !messageObject.isDice() && !currentMessageObject.katQuote) {
+                        // Kat: the sticker size chosen in Kat's settings, without leaving the screen
+                        final float katScale = org.telegram.messenger.KatConfig.stickerScale();
+                        if (katScale != 1f) {
+                            maxHeight = maxWidth = Math.min((int) (maxWidth * katScale), getParentWidth() - dp(80));
+                        }
+                    }
                     String filter;
                     if (messageObject.isAnimatedEmoji() || messageObject.isDice()) {
                         float zoom = MessagesController.getInstance(currentAccount).config.animatedEmojisZoom.get();
@@ -15848,6 +15878,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 currentTimeString = TextUtils.concat(formatString(R.string.MessageScheduledRepeatSeconds, period), ", ", currentTimeString);
             }
         }
+        if (katStickerHidesTime()) {
+            currentTimeString = "";
+            signString = null;
+        }
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
         if (currentMessageObject.scheduled && currentMessageObject.messageOwner.date == 0x7FFFFFFE || currentMessageObject.notime) {
             timeWidth -= dp(8);
@@ -15865,7 +15899,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             currentUnlockString = str.length() >= 2 ? str.substring(0, 1).toUpperCase(Locale.ROOT) + str.substring(1).toLowerCase(Locale.ROOT) : str;
             unlockTextWidth = (int) Math.ceil(Theme.chat_unlockExtendedMediaTextPaint.measureText(currentUnlockString));
         }
-        if (isChat && isMegagroup && (!isThreadChat || isMonoForum) && hasReplies) {
+        if (isChat && isMegagroup && (!isThreadChat || isMonoForum) && hasReplies && !katStickerHidesReplies()) {
             currentRepliesString = String.format("%s", LocaleController.formatShortNumber(getRepliesCount(), null));
             repliesTextWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentRepliesString));
             float drawableWidth = Theme.chat_msgInRepliesDrawable.getIntrinsicWidth() * (Theme.chat_timePaint.getTextSize() - dp(2)) / Theme.chat_msgInRepliesDrawable.getIntrinsicHeight();
@@ -21770,7 +21804,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawTime(Canvas canvas, float alpha, boolean fromParent) {
-        if (currentMessageObject != null && currentMessageObject.katQuote) {
+        if (currentMessageObject != null && currentMessageObject.katQuote || katStickerShowsNothing()) {
             return;
         }
         if (!drawFromPinchToZoom && delegate != null && delegate.getPinchToZoomHelper() != null && delegate.getPinchToZoomHelper().isInOverlayModeFor(this) && shouldDrawTimeOnMedia()) {
@@ -21964,6 +21998,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 r = dp(4) + (currentMessageObject != null && currentMessageObject.isAnyKindOfSticker() ? dp(8) : 0);
             }
             timeX += (currentMessageObject != null && currentMessageObject.isAnyKindOfSticker() ? dp(-STICKER_STATUS_OFFSET) : 0);
+            if (currentMessageObject.isOutOwner() && katStickerHidesChecks()) {
+                // Kat: no ticks, so the time keeps to the sticker's edge
+                timeX += dp(20);
+                timeTitleTimeX += dp(20);
+            }
             if (effectId != 0) {
                 timeX -= dp(14 + 4);
             }
@@ -21977,7 +22016,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             float y1 = timeY - dp(23);
             float timeHeight = Math.max(dp(17), Theme.chat_timePaint.getTextSize() + dp(5));
-            rect.set(x1 - offsetX, y1, offsetX + x1 + timeWidth + dp((bigRadius ? 12 : 8) + (currentMessageObject.isOutOwner() ? 20 + (currentMessageObject.type == MessageObject.TYPE_EMOJIS ? 4 : 0) : 0)), y1 + timeHeight);
+            rect.set(x1 - offsetX, y1, offsetX + x1 + timeWidth + dp((bigRadius ? 12 : 8) + (currentMessageObject.isOutOwner() && !katStickerHidesChecks() ? 20 + (currentMessageObject.type == MessageObject.TYPE_EMOJIS ? 4 : 0) : 0)), y1 + timeHeight);
 
             if (groupMedia != null) {
                 groupMedia.drawBlurRect(canvas, rect, r, .5f * timeAlpha * alpha);
@@ -22172,7 +22211,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             canvas.restore();
         }
 
-        if (currentMessageObject.isOutOwner()) {
+        if (currentMessageObject.isOutOwner() && !katStickerHidesChecks()) {
             int currentStatus = transitionParams.createStatusDrawableParams();
             if (transitionParams.lastStatusDrawableParams >= 0 && transitionParams.lastStatusDrawableParams != currentStatus && !statusDrawableAnimationInProgress) {
                 createStatusDrawableAnimator(transitionParams.lastStatusDrawableParams, currentStatus, fromParent);

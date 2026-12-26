@@ -533,6 +533,9 @@ public class ApplicationLoader extends Application {
     }
 
     public static boolean isConnectionSlow() {
+        if (KatConfig.get(KatConfig.SLOW_NETWORK)) {
+            return true; // Kat: Settings > Kat Messenger > Slow network mode
+        }
         try {
             ensureCurrentNetworkGet(false);
             if (currentNetworkInfo != null && currentNetworkInfo.getType() == ConnectivityManager.TYPE_MOBILE) {
@@ -699,7 +702,8 @@ public class ApplicationLoader extends Application {
     }
 
     public IUpdateLayout takeUpdateLayout(Activity activity, ViewGroup sideMenuContainer) {
-        return null;
+        // Kat: the bar of Kat Messenger's own updates (Google Play or GitHub)
+        return new org.telegram.ui.Components.KatUpdateLayout(activity, sideMenuContainer);
     }
 
     public TLRPC.Update parseTLUpdate(int constructor) {

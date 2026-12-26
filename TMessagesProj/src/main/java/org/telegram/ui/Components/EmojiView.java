@@ -353,6 +353,12 @@ public class EmojiView extends FrameLayout implements
     private ArrayList<TLRPC.Document> recentGifs = new ArrayList<>();
     private ArrayList<TLRPC.Document> recentStickers = new ArrayList<>();
     private ArrayList<TLRPC.Document> favouriteStickers = new ArrayList<>();
+    /** Kat: all the favorites shown, or only {@link #katFavCollapsedCount()}. */
+    private boolean katFavExpanded;
+
+    private int katFavCollapsedCount() {
+        return Math.max(5, (stickersGridAdapter != null ? stickersGridAdapter.stickersPerRow : 5) * 2);
+    }
     private ArrayList<TLRPC.Document> premiumStickers = new ArrayList<>();
     private ArrayList<TLRPC.StickerSetCovered> featuredStickerSets = new ArrayList<>();
 
@@ -7005,6 +7011,9 @@ public class EmojiView extends FrameLayout implements
                                     if (button != null) {
                                         ThemeBind.textColor(button, Theme.key_text_RedBold);
                                     }
+                                } else if (object == favouriteStickers) {
+                                    katFavExpanded = !katFavExpanded; // Kat: see all the favorites, or only the first rows
+                                    notifyDataSetChanged();
                                 }
                             }
                         }
@@ -7162,7 +7171,11 @@ public class EmojiView extends FrameLayout implements
                         } else if (object == recentStickers) {
                             cell.setText(getString(R.string.RecentStickers), R.drawable.msg_close, getString(R.string.ClearRecentStickersAlertTitle));
                         } else if (object == favouriteStickers) {
-                            cell.setText(getString(R.string.FavoriteStickers), 0);
+                            if (favouriteStickers.size() > katFavCollapsedCount()) {
+                                cell.setText(getString(R.string.FavoriteStickers) + " (" + favouriteStickers.size() + ")", katFavExpanded ? R.drawable.msg_go_up : R.drawable.arrow_more, getString(katFavExpanded ? R.string.KatSeeLess : R.string.KatSeeAll));
+                            } else {
+                                cell.setText(getString(R.string.FavoriteStickers), 0);
+                            }
                         } else if (object == premiumStickers) {
                             cell.setText(getString(R.string.PremiumStickers), 0);
                         }
@@ -7222,6 +7235,9 @@ public class EmojiView extends FrameLayout implements
                     continue;
                 } else if (a == -3) {
                     documents = favouriteStickers;
+                    if (!katFavExpanded && documents.size() > katFavCollapsedCount()) {
+                        documents = new ArrayList<>(documents.subList(0, katFavCollapsedCount())); // Kat: "see all" in its header
+                    }
                     packStartPosition.put(key = "fav", totalItems);
                 } else if (a == -2) {
                     documents = recentStickers;
@@ -7263,7 +7279,7 @@ public class EmojiView extends FrameLayout implements
                 if (pack != null) {
                     cache.put(totalItems, pack);
                 } else {
-                    cache.put(totalItems, documents);
+                    cache.put(totalItems, a == -3 ? favouriteStickers : documents);
                 }
                 positionToRow.put(totalItems, startRow);
                 for (int b = 0; b < documents.size(); b++) {
@@ -7271,6 +7287,8 @@ public class EmojiView extends FrameLayout implements
                     cache.put(num, documents.get(b));
                     if (pack != null) {
                         cacheParents.put(num, pack);
+                    } else if (a == -3 && org.telegram.messenger.KatFaveStickers.contains(currentAccount, documents.get(b).id) && MessageObject.getInputStickerSet(documents.get(b)) != null) {
+                        cacheParents.put(num, MessageObject.getInputStickerSet(documents.get(b))); // (Kat's own favorites: Telegram's list can't renew them)
                     } else {
                         cacheParents.put(num, key);
                     }

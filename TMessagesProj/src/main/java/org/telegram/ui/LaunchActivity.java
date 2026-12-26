@@ -6139,6 +6139,18 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private boolean firstAppUpdateCheck = true;
     public void checkAppUpdate(boolean force, Browser.Progress progress) {
         if (!ApplicationLoader.isStandaloneBuild() && !ApplicationLoader.isBetaBuild()) {
+            // Kat: Telegram's updates are not for Kat Messenger: its own, from Google Play or GitHub
+            org.telegram.messenger.KatUpdates.check(this, force, found -> {
+                if (progress != null) {
+                    progress.end();
+                    if (!found) {
+                        final BaseFragment fragment = getLastFragment();
+                        if (fragment != null) {
+                            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.chats_infotip, LocaleController.getString(R.string.YourVersionIsLatest)).show();
+                        }
+                    }
+                }
+            });
             return;
         }
         if (!force && !BuildVars.CHECK_UPDATES) {

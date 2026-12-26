@@ -7083,6 +7083,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             compressFactor = 0.6f;
             minCompressFactor = 0.7f;
         }
+        final int katQuality = KatConfig.getInt(KatConfig.VIDEO_QUALITY);
+        if (katQuality != KatConfig.VIDEO_NORMAL) {
+            compressFactor = 1f;
+            minCompressFactor = 1f;
+            maxBitrate = katQuality == KatConfig.VIDEO_MAX ? Integer.MAX_VALUE : maxBitrate * 2;
+        }
         int remeasuredBitrate = (int) (originalBitrate / (Math.min(originalHeight / (float) (height), originalWidth / (float) (width))));
         remeasuredBitrate *= compressFactor;
         int minBitrate = (int) (getVideoBitrateWithFactor(minCompressFactor) / (1280f * 720f / (width * height)));

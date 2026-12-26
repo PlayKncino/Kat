@@ -385,6 +385,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
         tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);
+        tabs[INDEX_SETTINGS].setOnLongClickListener(this::openAccountSelector); // Kat: the accounts, now that Profile is not a tab
 
         tabsView.addTabToIgnoreClick(tabs[INDEX_CHATS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_NEWS]);
@@ -414,6 +415,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 viewPager.scrollToPosition(position);
             });
 
+            if (index == INDEX_PROFILE) {
+                continue; // Kat: Profile is the first row of Settings instead
+            }
             tabsView.addView(tabs[index]);
             tabsView.setViewVisible(view, true, false);
         }
@@ -845,7 +849,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     protected int getFragmentsCount() {
-        return TABS_COUNT;
+        return TABS_COUNT - 1; // Kat: no Profile page; the profile opens from the top of Settings
     }
 
     @Override
@@ -1327,6 +1331,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void showAccountChangeHint() {
         if (accountSwitchHintShown) return;
+        if (tabs != null) return; // Kat: the hint pointed at the Profile tab, which is gone
 
         if (accountSwitchHint == null && HintsController.Hint.AccountSwitchHint.show()) {
             AndroidUtilities.runOnUIThread(() -> {

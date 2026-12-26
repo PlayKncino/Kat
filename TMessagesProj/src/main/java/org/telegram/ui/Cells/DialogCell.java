@@ -868,6 +868,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         onlineProgress = isOnline ? 1.0f : 0.0f;
     }
 
+    /** Kat: whether the status dot of {@link KatStatusDot} is drawn on the avatar now (it takes the auto-delete timer's corner). */
+    private boolean katStatusDotShown() {
+        if (user == null || MessagesController.isSupportUser(user) || user.bot || isForumCell() || storyParams.drawnLive) {
+            return false;
+        }
+        final int status = KatStatusDot.shown(currentAccount, user);
+        return status != KatStatusDot.NONE && status != KatStatusDot.ONLINE && !isOnline() && onlineProgress == 0;
+    }
+
     private boolean isOnline() {
         if (isForumCell()) {
             return false;
@@ -5157,6 +5166,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     timerPaint2.setColor(0x32000000);
                 }
                 int top = (int) (avatarImage.getImageY2() - dp(9));
+                if (katStatusDotShown()) {
+                    top = (int) (avatarImage.getImageY() + dp(9)); // Kat: the status dot keeps its place, the timer goes up
+                }
                 int left;
                 if (LocaleController.isRTL) {
                     left = (int) (storyParams.originalAvatarRect.left + dp(9));
@@ -5203,6 +5215,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 // Kat: how recently they were online, when not online now (that one is Telegram's own dot)
                 final int katStatus = isForumCell() || storyParams.drawnLive ? KatStatusDot.NONE : KatStatusDot.shown(currentAccount, user);
                 if (katStatus != KatStatusDot.NONE && katStatus != KatStatusDot.ONLINE && !isOnline() && onlineProgress == 0) {
+                    // katStatusDotShown() says the same, for the auto-delete timer above
                     final int katTop = (int) (storyParams.originalAvatarRect.bottom - dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 6 : 8));
                     final int katLeft = LocaleController.isRTL
                         ? (int) (storyParams.originalAvatarRect.left + dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 10 : 6))

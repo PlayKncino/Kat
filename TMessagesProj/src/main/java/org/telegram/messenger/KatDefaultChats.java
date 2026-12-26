@@ -109,6 +109,46 @@ public class KatDefaultChats {
         openBotApp(account, fragment, "settings");
     }
 
+    /** The chat with the bot. */
+    public static void openBotChat(int account, BaseFragment fragment) {
+        withBot(account, bot -> {
+            if (bot != null && fragment.getParentActivity() != null) {
+                final android.os.Bundle args = new android.os.Bundle();
+                args.putLong("user_id", bot.id);
+                fragment.presentFragment(new org.telegram.ui.ChatActivity(args));
+            }
+        });
+    }
+
+    /** Lets the user pick a chat and opens it with "@HeyKatAI " written, to ask the bot from there (an inline query). */
+    public static void pickChatForInline(int account, BaseFragment fragment) {
+        final android.os.Bundle args = new android.os.Bundle();
+        args.putBoolean("onlySelect", true);
+        args.putInt("dialogsType", org.telegram.ui.DialogsActivity.DIALOGS_TYPE_BOT_SHARE);
+        args.putBoolean("allowChannels", true);
+        final org.telegram.ui.DialogsActivity picker = new org.telegram.ui.DialogsActivity(args);
+        picker.setDelegate((f, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+            final long did = dids.get(0).dialogId;
+            if (DialogObject.isEncryptedDialog(did)) {
+                f.finishFragment();
+                return true;
+            }
+            final android.os.Bundle chatArgs = new android.os.Bundle();
+            if (DialogObject.isUserDialog(did)) {
+                chatArgs.putLong("user_id", did);
+            } else {
+                chatArgs.putLong("chat_id", -did);
+            }
+            chatArgs.putString("start_text", "@" + BOT_USERNAME + " ");
+            if (!MessagesController.getInstance(account).checkCanOpenChat(chatArgs, f)) {
+                return true;
+            }
+            f.presentFragment(new org.telegram.ui.ChatActivity(chatArgs), true);
+            return true;
+        });
+        fragment.presentFragment(picker);
+    }
+
     /** The mini app's store (infinite tokens). */
     public static void openBotStore(int account, BaseFragment fragment) {
         openBotApp(account, fragment, "store");

@@ -1473,6 +1473,12 @@
     <string name="KatSettingsChats">Chats</string>
     <string name="KatSettingsGroups">Grupos</string>
     <string name="KatSettingsInfo">Opções que só o Kat tem</string>
+    <string name="KatUpdateWhatsNew">Novidades</string>
+    <string name="KatUpdateVersion">Versão %1$s</string>
+    <string name="KatUpdateNow">Atualizar</string>
+    <string name="KatHintChatsBot">**Toque e segure** o gato para ver tudo o que você pode fazer com @HeyKatAI.</string>
+    <string name="KatHintChatBot">**Toque e segure** o gato para usar as ferramentas de @HeyKatAI nesta conversa.</string>
+    <string name="KatHintQuickStickers">**Toque e segure** e deslize o dedo para enviar na hora um dos seus recentes.</string>
     <string name="KatUpdateAvailable">Atualizar o Kat Messenger</string>
     <string name="KatUpdateDownloading">Baixando… %1$d%%</string>
     <string name="KatUpdateRestart">Reiniciar para atualizar</string>

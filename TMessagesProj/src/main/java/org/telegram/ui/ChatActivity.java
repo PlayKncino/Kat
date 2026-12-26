@@ -8522,6 +8522,7 @@ public class ChatActivity extends BaseFragment implements
             suggestEmojiPanel = new SuggestEmojiView(context, currentAccount, chatActivityEnterView, themeDelegate),
             LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.BOTTOM, 7, 0, 7, 0)
         );
+        suggestEmojiPanel.setKatCoverListener(this::updatePagedownButtonsPosition);
         suggestEmojiPanel.setVisibility(allowStickersPanel && !isInPreviewMode() && (chatActivityEnterView == null || !chatActivityEnterView.isStickersExpanded()) ? View.VISIBLE : View.GONE);
 
         final ChatActivityEnterTopView.EditView editView = new ChatActivityEnterTopView.EditView(context);
@@ -11672,7 +11673,8 @@ public class ChatActivity extends BaseFragment implements
             float baseTranslationY2 = -windowInsetsStateHolder.getAnimatedMaxBottomInset()
                 - chatInputViewsContainer.getInputBubbleHeight()
                 - getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)
-                - dp(ChatInputViewsContainer.INPUT_BUBBLE_BOTTOM + 4);
+                - dp(ChatInputViewsContainer.INPUT_BUBBLE_BOTTOM + 4)
+                - (suggestEmojiPanel != null && suggestEmojiPanel.getVisibility() == View.VISIBLE ? suggestEmojiPanel.getKatCover() : 0); // Kat: above the suggested emoji
             sideControlsButtonsLayout.setTranslationY(baseTranslationY2);
         }
 
@@ -29005,6 +29007,11 @@ public class ChatActivity extends BaseFragment implements
                     showVoiceHint(false, chatActivityEnterView.isInVideoMode());
                     hintShown = true;
                 }
+            }
+
+            // Kat: one of the bubbles that explain what Kat adds, the first time
+            if (!hintShown && !backward && chatActivityEnterView != null) {
+                hintShown = chatActivityEnterView.showKatHint();
             }
 
             if (!backward && parentLayout != null && needRemovePreviousSameChatActivity) {
@@ -48313,6 +48320,11 @@ public class ChatActivity extends BaseFragment implements
     }
 
     /** Kat's own tools for this chat, floating over the button of @HeyKatAI (hold it and slide, or tap one). */
+    /** Kat: the list of mentions, commands or emoji by name is open over the field (it covers the bubble of @HeyKatAI). */
+    public boolean isKatMentionsOpen() {
+        return mentionContainer != null && mentionContainer.getVisibility() == View.VISIBLE && mentionContainer.isOpen();
+    }
+
     public org.telegram.ui.Components.KatFloatRow katToolsRow(View button) {
         if (chatMode != MODE_DEFAULT || getParentActivity() == null) {
             return null;

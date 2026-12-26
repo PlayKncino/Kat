@@ -7440,6 +7440,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             storyHintShown = true;
             canShowStoryHint = false;
             storyHint.show();
+        } else {
+            AndroidUtilities.runOnUIThread(this::showKatHint, 1200);
         }
         AndroidUtilities.runOnUIThread(this::createSearchViewPager, 200);
     }
@@ -8932,6 +8934,34 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return false;
     }
 
+    // Kat: once, a bubble beside the button of @HeyKatAI, as the one of stories beside the camera
+    private HintView2 katHint;
+
+    private void showKatHint() {
+        if (katBotButton == null || katHint != null || getParentActivity() == null || isPaused || isFinishing()
+                || storyHint != null && storyHint.shown() || floatingButtonHidden || searching
+                || MessagesController.getGlobalMainSettings().getBoolean("kat_hint_chats_bot", false)) {
+            return;
+        }
+        MessagesController.getGlobalMainSettings().edit().putBoolean("kat_hint_chats_bot", true).putLong("kat_hint_last", System.currentTimeMillis()).apply();
+        katHint = new HintView2(getContext(), HintView2.DIRECTION_RIGHT)
+            .setRounding(8)
+            .setDuration(8_000)
+            .setCloseButton(true)
+            .setMaxWidth(190)
+            .setMultilineText(true)
+            .setText(AndroidUtilities.replaceTags(getString(R.string.KatHintChatsBot)))
+            .setJoint(1, -40)
+            .setBgColor(getThemedColor(Theme.key_undo_background));
+        katHint.setOnHiddenListener(() -> {
+            AndroidUtilities.removeFromParent(katHint);
+            katHint = null;
+        });
+        ((ViewGroup) katBotButton.getParent()).addView(katHint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 160, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 0, 0, 80, 0));
+        updateFloatingButtonOffset();
+        katHint.show();
+    }
+
     private void updateFloatingButtonVisibility(boolean animated) {
         final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
 
@@ -8956,6 +8986,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         if (katBotButton != null) {
             katBotButton.setTranslationY(baseTranslationY - dp(52 + 46));
+            if (katHint != null) {
+                katHint.setTranslationY(baseTranslationY - dp(52 + 46));
+            }
         }
         if (floatingButtonStories != null) {
             floatingButtonStories.setTranslationY(baseTranslationY - dp(52));

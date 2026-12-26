@@ -230,6 +230,12 @@
     <string name="KatSettingsChats">聊天</string>
     <string name="KatSettingsGroups">群组</string>
     <string name="KatSettingsInfo">Kat 独有的选项</string>
+    <string name="KatUpdateWhatsNew">新功能</string>
+    <string name="KatUpdateVersion">版本 %1$s</string>
+    <string name="KatUpdateNow">更新</string>
+    <string name="KatHintChatsBot">**长按**小猫，查看 @HeyKatAI 的所有功能。</string>
+    <string name="KatHintChatBot">**长按**小猫，在此聊天中使用 @HeyKatAI 的工具。</string>
+    <string name="KatHintQuickStickers">**长按**并滑动手指，即可立即发送最近使用的内容。</string>
     <string name="KatUpdateAvailable">更新 Kat Messenger</string>
     <string name="KatUpdateDownloading">正在下载… %1$d%%</string>
     <string name="KatUpdateRestart">重启以更新</string>

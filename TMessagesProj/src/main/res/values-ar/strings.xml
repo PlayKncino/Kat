@@ -1467,6 +1467,12 @@
     <string name="KatSettingsChats">الدردشات</string>
     <string name="KatSettingsGroups">المجموعات</string>
     <string name="KatSettingsInfo">خيارات لا توجد إلا في Kat</string>
+    <string name="KatUpdateWhatsNew">ما الجديد</string>
+    <string name="KatUpdateVersion">الإصدار %1$s</string>
+    <string name="KatUpdateNow">تحديث</string>
+    <string name="KatHintChatsBot">**اضغط مطولًا** على القط لترى كل ما يمكنك فعله مع ‎@HeyKatAI.</string>
+    <string name="KatHintChatBot">**اضغط مطولًا** على القط لاستخدام أدوات ‎@HeyKatAI في هذه الدردشة.</string>
+    <string name="KatHintQuickStickers">**اضغط مطولًا** ثم حرّك إصبعك لإرسال أحد العناصر الأخيرة فورًا.</string>
     <string name="KatUpdateAvailable">تحديث Kat Messenger</string>
     <string name="KatUpdateDownloading">جارٍ التنزيل… %1$d%%</string>
     <string name="KatUpdateRestart">أعد التشغيل للتحديث</string>

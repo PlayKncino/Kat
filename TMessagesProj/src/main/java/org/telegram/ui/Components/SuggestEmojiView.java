@@ -221,6 +221,17 @@ public class SuggestEmojiView extends FrameLayout implements NotificationCenter.
     }
 
     private boolean show, forceClose;
+    private float katCover;
+    private Runnable katCoverListener;
+
+    /** Kat: how much of the space right above the field, at its right, the suggestions cover now (px). */
+    public float getKatCover() {
+        return katCover;
+    }
+
+    public void setKatCoverListener(Runnable listener) {
+        katCoverListener = listener;
+    }
     @Nullable
     private ArrayList<MediaDataController.KeywordResult> keywordResults;
     private boolean clear;
@@ -836,6 +847,15 @@ public class SuggestEmojiView extends FrameLayout implements NotificationCenter.
         float bottom = listView.getBottom() + listView.getTranslationY() - (direction == DIRECTION_TO_BOTTOM ? AndroidUtilities.dp(6.66f) : 0);
 
         float R = Math.min(AndroidUtilities.dp(9), width / 2f), D = R * 2;
+
+        // Kat: how far the buttons at the right of the chat must go up so the suggestions don't cover them
+        final float cover = direction == DIRECTION_TO_BOTTOM && right > getWidth() - AndroidUtilities.dp(52) ? (bottom - top + AndroidUtilities.dp(12)) * showT1 : 0;
+        if (Math.abs(cover - katCover) > 0.5f) {
+            katCover = cover;
+            if (katCoverListener != null) {
+                post(katCoverListener); // (not while drawing)
+            }
+        }
 
         if (direction == DIRECTION_TO_BOTTOM) {
             AndroidUtilities.rectTmp.set(left, bottom - D, left + D, bottom);

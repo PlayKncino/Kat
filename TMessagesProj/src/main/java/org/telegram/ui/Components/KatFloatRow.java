@@ -432,6 +432,10 @@ public class KatFloatRow {
             for (int i = 0; i < n; i++) {
                 items.get(i).view.animate().scaleX(1f).scaleY(1f).setStartDelay(40 + i * 35L).setDuration(260).setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
             }
+            // (the finger was lifted before they had their places: now they move to where they wait to be tapped)
+            if (tapMode) {
+                spreadForTap();
+            }
         });
     }
 
@@ -680,13 +684,9 @@ public class KatFloatRow {
         }
         if (!leftButton) {
             tapMode = true;
-            // (to tap one, without a finger passing over them: all their names; around the button, they move away to make room)
-            if (radial) {
-                placeRadial(dp(items.size() > 3 ? 150 : 120), true);
-            }
-            for (int i = 0; radial && i < captions.size(); i++) {
-                captions.get(i).setAlpha(0f);
-                captions.get(i).animate().alpha(1f).setStartDelay(radial ? 150 + i * 25L : 0).setDuration(180).start();
+            // (around the button their places are known only once shown: lifted at once, they move when they get them)
+            if (!radial || baseX != null) {
+                spreadForTap();
             }
             window.setTouchable(true);
             if (veil != null) {
@@ -701,6 +701,18 @@ public class KatFloatRow {
         }
         dismiss();
         return false;
+    }
+
+    // To tap one, without a finger passing over them: all their names; around the button, they move away to make room.
+    private void spreadForTap() {
+        if (radial) {
+            placeRadial(dp(items.size() > 3 ? 150 : 120), true);
+        }
+        for (int i = 0; radial && i < captions.size(); i++) {
+            captions.get(i).animate().cancel();
+            captions.get(i).setAlpha(0f);
+            captions.get(i).animate().alpha(1f).setStartDelay(150 + i * 25L).setDuration(180).start();
+        }
     }
 
     private void choose(int i) {

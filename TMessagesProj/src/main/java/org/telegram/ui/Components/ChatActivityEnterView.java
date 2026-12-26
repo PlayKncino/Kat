@@ -5186,7 +5186,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 final boolean hidden = editingMessageObject != null || recordingAudioVideo || audioToSend != null || SystemClock.uptimeMillis() < clipHoldUntil;
                 final boolean hasText = messageEditText != null && messageEditText.length() > 0;
                 final float t = shown.set(!hidden && !hasText && attachButtonAlpha > 0.5f);
-                setKatBotBubbleVisible(!hidden && dictationButtonsHidden == 0f && isKatBotBubbleNeeded());
+                // (not under the list of mentions or emoji by name: it would be covered)
+                setKatBotBubbleVisible(!hidden && dictationButtonsHidden == 0f && isKatBotBubbleNeeded() && (parentFragment == null || !parentFragment.isKatMentionsOpen()));
                 setAlpha(t * (1f - dictationButtonsHidden));
                 setScaleX(lerp(0.5f, 1f, t));
                 setScaleY(lerp(0.5f, 1f, t));
@@ -16033,7 +16034,57 @@ public class ChatActivityEnterView extends FrameLayout implements
         return false;
     }
 
+    // Kat: a bubble, once, over the button of @HeyKatAI first and over the sticker button another time
+    private HintView2 katHint;
+
+    public boolean showKatHint() {
+        if (katHint != null || getVisibility() != VISIBLE || messageEditText == null || !sendPlainEnabled || getWidth() == 0) {
+            return false;
+        }
+        final android.content.SharedPreferences prefs = MessagesController.getGlobalMainSettings();
+        View button = null;
+        String key = null;
+        int text = 0;
+        if (isKatBotButtonShown() && katBotButton.getWidth() > 0 && !prefs.getBoolean("kat_hint_chat_bot", false)) {
+            button = katBotButton;
+            key = "kat_hint_chat_bot";
+            text = R.string.KatHintChatBot;
+        } else if (emojiButton != null && emojiButton.getVisibility() == VISIBLE && emojiButton.getWidth() > 0 && !prefs.getBoolean("kat_hint_quick", false)
+                && prefs.getBoolean("kat_hint_chat_bot", false) && System.currentTimeMillis() - prefs.getLong("kat_hint_last", 0) > 60_000) {
+            button = emojiButton;
+            key = "kat_hint_quick";
+            text = R.string.KatHintQuickStickers;
+        }
+        if (button == null) {
+            return false;
+        }
+        prefs.edit().putBoolean(key, true).putLong("kat_hint_last", System.currentTimeMillis()).apply();
+        final int[] here = new int[2], at = new int[2];
+        getLocationInWindow(here);
+        button.getLocationInWindow(at);
+        final float center = at[0] - here[0] + button.getWidth() / 2f;
+        katHint = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);
+        katHint.setRounding(13);
+        setHintGlass(katHint);
+        katHint.setMultilineText(true);
+        katHint.setText(AndroidUtilities.replaceTags(LocaleController.getString(text)));
+        katHint.setMaxWidthPx(HintView2.cutInFancyHalf(katHint.getText(), katHint.getTextPaint()));
+        katHint.setPadding(dp(12), 0, dp(12), 0);
+        katHint.setJointPx(0, center - dp(12));
+        addView(katHint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 200, Gravity.TOP, 0, -200 + 8, 0, 0));
+        katHint.setOnHiddenListener(() -> {
+            AndroidUtilities.removeFromParent(katHint);
+            katHint = null;
+        });
+        katHint.setDuration(8000);
+        katHint.show();
+        return true;
+    }
+
     public void hideHints() {
+        if (katHint != null) {
+            katHint.hide();
+        }
         if (sendSuggestHintView != null) {
             sendSuggestHintView.hide();
         }

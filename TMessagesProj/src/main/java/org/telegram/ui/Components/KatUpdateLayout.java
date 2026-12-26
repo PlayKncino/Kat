@@ -55,7 +55,15 @@ public class KatUpdateLayout extends IUpdateLayout {
         updateLayout.setTranslationY(dp(44));
         updateLayout.setBackground(Theme.getSelectorDrawable(0x40ffffff, false));
         container.addView(updateLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.LEFT | Gravity.BOTTOM));
-        updateLayout.setOnClickListener(v -> KatUpdates.onClick(activity));
+        updateLayout.setOnClickListener(v -> {
+            // (to update, first what the new version brings, when known)
+            final String[] notes = KatUpdates.getState() == KatUpdates.AVAILABLE ? KatUpdates.getNotes() : null;
+            if (notes != null) {
+                showNotes(notes);
+            } else {
+                KatUpdates.onClick(activity);
+            }
+        });
 
         textView = new AnimatedTextView(activity, true, true, true) {
             @Override
@@ -84,6 +92,57 @@ public class KatUpdateLayout extends IUpdateLayout {
         icon.setProgressRect(0, 0, dp(22), dp(22));
         icon.setCircleRadius(dp(11));
         icon.setAsMini();
+    }
+
+    // What is new in the version found, with the button to update.
+    private void showNotes(String[] notes) {
+        final org.telegram.ui.ActionBar.BottomSheet sheet = new org.telegram.ui.ActionBar.BottomSheet(activity, false);
+        final android.widget.LinearLayout layout = new android.widget.LinearLayout(activity);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        layout.setPadding(dp(22), dp(20), dp(22), dp(12));
+
+        final android.widget.TextView title = new android.widget.TextView(activity);
+        title.setText(LocaleController.getString(R.string.KatUpdateWhatsNew));
+        title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20);
+        title.setTypeface(AndroidUtilities.bold());
+        title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        layout.addView(title);
+
+        final String version = KatUpdates.getNewVersion();
+        if (version != null) {
+            final android.widget.TextView subtitle = new android.widget.TextView(activity);
+            subtitle.setText(LocaleController.formatString(R.string.KatUpdateVersion, version));
+            subtitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14);
+            subtitle.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
+            layout.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 8));
+        }
+
+        for (String note : notes) {
+            if (note == null || note.trim().isEmpty()) {
+                continue;
+            }
+            final android.widget.TextView line = new android.widget.TextView(activity);
+            final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(note.trim());
+            text.setSpan(new android.text.style.BulletSpan(dp(10), Theme.getColor(Theme.key_featuredStickers_addButton)), 0, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            line.setText(text);
+            line.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15);
+            line.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+            line.setLineSpacing(dp(2), 1f);
+            layout.addView(line, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
+        }
+
+        final org.telegram.ui.Stories.recorder.ButtonWithCounterView button = new org.telegram.ui.Stories.recorder.ButtonWithCounterView(activity, null);
+        button.setText(LocaleController.getString(R.string.KatUpdateNow), false);
+        button.setOnClickListener(v -> {
+            sheet.dismiss();
+            KatUpdates.onClick(activity);
+        });
+        layout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 22, 0, 0));
+
+        final android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+        scroll.addView(layout);
+        sheet.setCustomView(scroll);
+        sheet.show();
     }
 
     @Override

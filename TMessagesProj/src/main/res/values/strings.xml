@@ -17,6 +17,12 @@
     <string name="KatGroupBotPromoteButton">Make admin</string>
     <string name="KatGroupBotOpenAnyway">Open settings</string>
     <string name="KatSettingsInfo">Options that only Kat has</string>
+    <string name="KatUpdateWhatsNew">What\'s new</string>
+    <string name="KatUpdateVersion">Version %1$s</string>
+    <string name="KatUpdateNow">Update</string>
+    <string name="KatHintChatsBot">**Press and hold** the cat to see everything you can do with @HeyKatAI.</string>
+    <string name="KatHintChatBot">**Press and hold** the cat to use @HeyKatAI\'s tools in this chat.</string>
+    <string name="KatHintQuickStickers">**Press and hold**, then slide your finger to instantly send one of your recents.</string>
     <string name="KatUpdateAvailable">Update Kat Messenger</string>
     <string name="KatUpdateDownloading">Downloading… %1$d%%</string>
     <string name="KatUpdateRestart">Restart to update</string>

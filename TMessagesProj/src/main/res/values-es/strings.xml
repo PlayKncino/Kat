@@ -17,6 +17,14 @@
     <string name="KatGroupBotPromoteButton">Hacer admin</string>
     <string name="KatGroupBotOpenAnyway">Abrir ajustes</string>
     <string name="KatSettingsInfo">Opciones propias de Kat</string>
+    <string name="KatForwardNoQuoteShort">Sin citar</string>
+    <string name="KatSwipeSave">Guardar</string>
+    <string name="KatSwipeSaveLong">Guardar en Mensajes guardados</string>
+    <string name="KatSwipeNone">Nada</string>
+    <string name="KatSwipeActions">Deslizar un mensaje</string>
+    <string name="KatSwipeUp">Hacia arriba</string>
+    <string name="KatSwipeDown">Hacia abajo</string>
+    <string name="KatSwipeActionsInfo">Desliza un mensaje a la izquierda hasta el icono de responder y deja el dedo quieto un momento: aparecerán más acciones. Mueve el dedo hacia arriba o hacia abajo para elegir una y suelta. Si deslizas y sueltas rápido, solo respondes.</string>
     <string name="KatUpdateWhatsNew">Novedades</string>
     <string name="KatUpdateVersion">Versión %1$s</string>
     <string name="KatUpdateNow">Actualizar</string>

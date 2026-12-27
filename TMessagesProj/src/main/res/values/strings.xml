@@ -17,6 +17,14 @@
     <string name="KatGroupBotPromoteButton">Make admin</string>
     <string name="KatGroupBotOpenAnyway">Open settings</string>
     <string name="KatSettingsInfo">Options that only Kat has</string>
+    <string name="KatForwardNoQuoteShort">No quote</string>
+    <string name="KatSwipeSave">Save</string>
+    <string name="KatSwipeSaveLong">Save to Saved Messages</string>
+    <string name="KatSwipeNone">Nothing</string>
+    <string name="KatSwipeActions">Sliding a message</string>
+    <string name="KatSwipeUp">Upwards</string>
+    <string name="KatSwipeDown">Downwards</string>
+    <string name="KatSwipeActionsInfo">Slide a message to the left up to the reply icon and keep your finger still for a moment: more actions appear. Move your finger up or down to choose one and let go. If you slide and let go quickly, you just reply.</string>
     <string name="KatUpdateWhatsNew">What\'s new</string>
     <string name="KatUpdateVersion">Version %1$s</string>
     <string name="KatUpdateNow">Update</string>

@@ -1473,6 +1473,14 @@
     <string name="KatSettingsChats">Chats</string>
     <string name="KatSettingsGroups">Grupos</string>
     <string name="KatSettingsInfo">Opções que só o Kat tem</string>
+    <string name="KatForwardNoQuoteShort">Sem citar</string>
+    <string name="KatSwipeSave">Salvar</string>
+    <string name="KatSwipeSaveLong">Salvar em Mensagens Salvas</string>
+    <string name="KatSwipeNone">Nada</string>
+    <string name="KatSwipeActions">Deslizar uma mensagem</string>
+    <string name="KatSwipeUp">Para cima</string>
+    <string name="KatSwipeDown">Para baixo</string>
+    <string name="KatSwipeActionsInfo">Deslize uma mensagem para a esquerda até o ícone de responder e deixe o dedo parado por um momento: aparecerão mais ações. Mova o dedo para cima ou para baixo para escolher uma e solte. Se deslizar e soltar rápido, você só responde.</string>
     <string name="KatUpdateWhatsNew">Novidades</string>
     <string name="KatUpdateVersion">Versão %1$s</string>
     <string name="KatUpdateNow">Atualizar</string>

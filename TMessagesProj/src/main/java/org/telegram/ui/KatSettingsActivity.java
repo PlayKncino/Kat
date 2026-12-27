@@ -23,7 +23,9 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.KatSettingsBackup;
+import org.telegram.ui.Components.KatSwipeActions;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -71,6 +73,8 @@ public class KatSettingsActivity extends UniversalFragment {
     /** ID_CHATS_TAP + one of KatConfig.CHATS_TAP_*, ID_CHAT_TAP + one of KatConfig.CHAT_TAP_*. */
     private static final int ID_CHATS_TAP = 40;
     private static final int ID_CHAT_TAP = 50;
+    private static final int ID_SWIPE_UP = 60;
+    private static final int ID_SWIPE_DOWN = 61;
 
 
     private static final int REQUEST_IMPORT = 7301;
@@ -138,6 +142,10 @@ public class KatSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(getString(R.string.KatPullToNextChatInfo)));
         items.add(UItem.asCheck(ID_KEEP_PLACE, getString(R.string.KatKeepPlaceOnReply)).setChecked(KatConfig.get(KatConfig.KEEP_PLACE_ON_REPLY)));
         items.add(UItem.asShadow(getString(R.string.KatKeepPlaceOnReplyInfo)));
+        items.add(UItem.asHeader(getString(R.string.KatSwipeActions)));
+        items.add(UItem.asButton(ID_SWIPE_UP, R.drawable.msg_go_up, getString(R.string.KatSwipeUp), KatSwipeActions.settingsLabelOf(KatConfig.getInt(KatConfig.SWIPE_UP))));
+        items.add(UItem.asButton(ID_SWIPE_DOWN, R.drawable.msg_go_down, getString(R.string.KatSwipeDown), KatSwipeActions.settingsLabelOf(KatConfig.getInt(KatConfig.SWIPE_DOWN))));
+        items.add(UItem.asShadow(getString(R.string.KatSwipeActionsInfo)));
         items.add(UItem.asHeader(getString(R.string.KatStickerSize)));
         final int step = KatConfig.STICKER_SIZE_STEP;
         items.add(UItem.asIntSlideView(1,
@@ -198,6 +206,21 @@ public class KatSettingsActivity extends UniversalFragment {
         if (item.id >= ID_CHAT_TAP && item.id <= ID_CHAT_TAP + KatConfig.CHAT_TAP_SETTINGS) {
             KatConfig.setInt(KatConfig.CHAT_TAP, item.id - ID_CHAT_TAP);
             listView.adapter.update(true);
+            return;
+        }
+        if (item.id == ID_SWIPE_UP || item.id == ID_SWIPE_DOWN) {
+            final String key = item.id == ID_SWIPE_UP ? KatConfig.SWIPE_UP : KatConfig.SWIPE_DOWN;
+            final int current = KatConfig.getInt(key);
+            final ItemOptions o = ItemOptions.makeOptions(this, view);
+            for (int a = KatConfig.SWIPE_NONE; a <= KatConfig.SWIPE_EDIT; a++) {
+                final int action = a;
+                final int icon = KatSwipeActions.iconOf(action);
+                o.addChecked(current == action, icon == 0 ? R.drawable.msg_cancel : icon, KatSwipeActions.settingsLabelOf(action), () -> {
+                    KatConfig.setInt(key, action);
+                    listView.adapter.update(true);
+                });
+            }
+            o.setGravity(android.view.Gravity.RIGHT).show();
             return;
         }
         switch (item.id) {

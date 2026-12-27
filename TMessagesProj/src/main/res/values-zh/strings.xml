@@ -230,6 +230,14 @@
     <string name="KatSettingsChats">聊天</string>
     <string name="KatSettingsGroups">群组</string>
     <string name="KatSettingsInfo">Kat 独有的选项</string>
+    <string name="KatForwardNoQuoteShort">无引用</string>
+    <string name="KatSwipeSave">保存</string>
+    <string name="KatSwipeSaveLong">保存到收藏夹</string>
+    <string name="KatSwipeNone">无</string>
+    <string name="KatSwipeActions">滑动消息</string>
+    <string name="KatSwipeUp">向上</string>
+    <string name="KatSwipeDown">向下</string>
+    <string name="KatSwipeActionsInfo">将消息向左滑到回复图标处，并让手指停留片刻：会出现更多操作。向上或向下移动手指选择一个，然后松开。如果快速滑动并松开，则只是回复。</string>
     <string name="KatUpdateWhatsNew">新功能</string>
     <string name="KatUpdateVersion">版本 %1$s</string>
     <string name="KatUpdateNow">更新</string>

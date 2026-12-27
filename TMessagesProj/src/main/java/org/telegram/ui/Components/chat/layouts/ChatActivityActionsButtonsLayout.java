@@ -39,6 +39,8 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
 
     private final ButtonHolder replyButton = new ButtonHolder();
     private final ButtonHolder forwardButton = new ButtonHolder();
+    // Kat: "forward without quote", where reply is when several messages are selected
+    private final ButtonHolder noQuoteButton = new ButtonHolder();
 
     public ChatActivityActionsButtonsLayout(@NonNull Context context,
                                             Theme.ResourcesProvider resourcesProvider,
@@ -62,10 +64,22 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
         addTextView(replyButton, LocaleController.getString(R.string.Reply), R.drawable.input_reply, false);
         addTextView(forwardButton, LocaleController.getString(R.string.Forward), R.drawable.input_forward, true);
 
+        noQuoteButton.button = ChatActivityBlurredRoundButton.create(
+            context, blurredBackgroundDrawableViewFactory, colorProvider, resourcesProvider
+        );
+        noQuoteButton.button.setOnClickListener(v -> {});
+        ScaleStateListAnimator.apply(noQuoteButton.button, .065f, 2f);
+        addTextView(noQuoteButton, LocaleController.getString(R.string.KatForwardNoQuoteShort), R.drawable.kat_forward_no_quote, true);
+        noQuoteButton.visibilityAnimator.setValue(false, false);
+
         setOrientation(HORIZONTAL);
         setClipChildren(false);
 
-        addView(replyButton.button, LayoutHelper.createLinear(0, 56, 1f, 1, 0, -1, 0));
+        final android.widget.FrameLayout left = new android.widget.FrameLayout(context);
+        left.setClipChildren(false);
+        left.addView(replyButton.button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56));
+        left.addView(noQuoteButton.button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56));
+        addView(left, LayoutHelper.createLinear(0, 56, 1f, 1, 0, -1, 0));
         addView(forwardButton.button, LayoutHelper.createLinear(0, 56, 1f, -1, 0, 1, 0));
     }
 
@@ -75,6 +89,15 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
 
     public void setForwardButtonOnClickListener(View.OnClickListener listener) {
         forwardButton.button.setOnClickListener(listener);
+    }
+
+    public void setNoQuoteButtonOnClickListener(View.OnClickListener listener) {
+        noQuoteButton.button.setOnClickListener(listener);
+    }
+
+    public void showNoQuoteButton(boolean visible, boolean animated) {
+        noQuoteButton.visibilityAnimator.setValue(visible, animated);
+        noQuoteButton.button.setEnabled(visible);
     }
 
     public View getForwardButton() {
@@ -128,6 +151,7 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
     public void updateColors() {
         replyButton.button.updateColors();
         forwardButton.button.updateColors();
+        noQuoteButton.button.updateColors();
     }
 
     @Override
@@ -147,13 +171,14 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
     private void checkButtonsPositionsAndVisibility() {
         checkHolderPositionsAndVisibility(forwardButton);
         checkHolderPositionsAndVisibility(replyButton);
+        checkHolderPositionsAndVisibility(noQuoteButton);
     }
 
     private void checkHolderPositionsAndVisibility(ButtonHolder holder) {
         final float visibility = totalVisibilityFactor * holder.visibilityAnimator.getFloatValue();
         final float offsetY = -dp(54) * (1f - visibility);
         float offsetX = getMeasuredWidth() / 2f * (1f - AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(visibility));
-        if (holder == replyButton) {
+        if (holder == replyButton || holder == noQuoteButton) {
             offsetX *= -1;
         }
 

@@ -1171,6 +1171,110 @@ public class ChatActivity extends BaseFragment implements
     private VelocityTracker topicsPanelVelocityTracker;
     private boolean startedTrackingSlidingView;
 
+    // Kat: the column of actions above and below the reply icon while sliding a message
+    private final org.telegram.ui.Components.KatSwipeActions katSwipe = new org.telegram.ui.Components.KatSwipeActions();
+    private int katSwipeUp, katSwipeDown, katSwipeSlot;
+    private boolean katSwipeOpen;
+    private long katSwipeOpenAt;
+    private float katSwipeAnchorY, katSwipeLastY, katSwipeAlpha, katSwipeX, katSwipeY;
+    private final Runnable katSwipeOpenRunnable = () -> {
+        if (!startedTrackingSlidingView || slidingView == null || katSwipeUp == KatConfig.SWIPE_NONE && katSwipeDown == KatConfig.SWIPE_NONE
+                || Math.abs(getSlidingNonAnimationTranslationX(false)) < AndroidUtilities.dp(50)) {
+            return;
+        }
+        katSwipeOpen = true;
+        katSwipeSlot = 0;
+        katSwipeOpenAt = android.os.SystemClock.elapsedRealtime();
+        katSwipeAnchorY = katSwipeLastY;
+        if (chatListView != null) {
+            try {
+                chatListView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            } catch (Exception ignore) {}
+            chatListView.invalidate();
+        }
+    };
+
+    private void katResetSwipe() {
+        AndroidUtilities.cancelRunOnUIThread(katSwipeOpenRunnable);
+        katSwipeOpen = false;
+        katSwipeSlot = 0;
+    }
+
+    /** The action if this message allows it, else SWIPE_NONE. */
+    private int katSwipeAction(int action, MessageObject m) {
+        if (m == null || action == KatConfig.SWIPE_NONE) {
+            return KatConfig.SWIPE_NONE;
+        }
+        final MessageObject.GroupedMessages group = getValidGroupedMessage(m);
+        final boolean noForwards = isPeerNoForwards() || m.messageOwner == null || m.messageOwner.noforwards;
+        boolean ok;
+        switch (action) {
+            case KatConfig.SWIPE_FORWARD:
+            case KatConfig.SWIPE_FORWARD_NO_QUOTE:
+            case KatConfig.SWIPE_SAVE:
+                ok = !noForwards && m.canForwardMessage() && m.getId() > 0 && chatMode != MODE_SCHEDULED && !isQuickRepliesOrWelcomeMessagesMode()
+                    && currentEncryptedChat == null && !(action == KatConfig.SWIPE_SAVE && dialog_id == getUserConfig().getClientUserId());
+                break;
+            case KatConfig.SWIPE_COPY:
+                ok = !noForwards && !m.needDrawBluredPreview() && (m.type == MessageObject.TYPE_TEXT || m.type == MessageObject.TYPE_ARTICLE || m.isAnimatedEmoji() || getMessageCaption(m, group) != null);
+                break;
+            case KatConfig.SWIPE_SELECT:
+                ok = !isInsideContainer && getMessageType(m) >= 2 && !m.isSponsored() && !m.isEphemeral() && !m.isAnyGift() && m.type != MessageObject.TYPE_JOINED_CHANNEL;
+                break;
+            case KatConfig.SWIPE_EDIT:
+                ok = m.canEditMessage(currentChat);
+                break;
+            default:
+                ok = false;
+        }
+        return ok ? action : KatConfig.SWIPE_NONE;
+    }
+
+    private void katRunSwipeAction(int action, MessageObject m, View cell) {
+        if (m == null || getParentActivity() == null) {
+            return;
+        }
+        switch (action) {
+            case KatConfig.SWIPE_FORWARD:
+            case KatConfig.SWIPE_FORWARD_NO_QUOTE:
+            case KatConfig.SWIPE_COPY:
+            case KatConfig.SWIPE_EDIT:
+                selectedObject = m;
+                selectedObjectGroup = getValidGroupedMessage(m);
+                processSelectedOption(action == KatConfig.SWIPE_FORWARD ? OPTION_FORWARD : action == KatConfig.SWIPE_FORWARD_NO_QUOTE ? OPTION_KAT_FORWARD_NO_QUOTE
+                    : action == KatConfig.SWIPE_COPY ? OPTION_COPY : OPTION_EDIT);
+                break;
+            case KatConfig.SWIPE_SAVE: {
+                final MessageObject.GroupedMessages group = getValidGroupedMessage(m);
+                final ArrayList<MessageObject> list = new ArrayList<>();
+                if (group != null) {
+                    list.addAll(group.messages);
+                } else {
+                    list.add(m);
+                }
+                final long self = getUserConfig().getClientUserId();
+                getSendMessagesHelper().sendMessage(list, self, false, false, true, 0, 0);
+                if (!BulletinFactory.of(this).showForwardedBulletinWithTag(self, list.size())) {
+                    createUndoView();
+                    if (undoView != null) {
+                        undoView.showWithAction(self, UndoView.ACTION_FWD_MESSAGES, list.size());
+                    }
+                }
+                break;
+            }
+            case KatConfig.SWIPE_SELECT:
+                if (cell == null || cell.getParent() == null) {
+                    break;
+                }
+                if (actionBar.isActionModeShowed()) {
+                    processRowSelect(cell, false, 0, 0);
+                } else {
+                    createMenu(cell, false, true, 0, 0, true);
+                }
+                break;
+        }
+    }
+
     private boolean canShowPagedownButton;
     private TextSelectionHint textSelectionHint;
     private boolean textSelectionHintWasShowed;
@@ -5039,6 +5143,23 @@ public class ChatActivity extends BaseFragment implements
                 MessageObject slidingMsg = getSlidingMessageObject();
                 float x = getMeasuredWidth() + translationX * (slidingMsg != null && slidingMsg.isOut() ? 0.5f : 1f);
                 float y = slidingView.getTop() + slidingView.getMeasuredHeight() / 2f;
+                if (katSwipeUp != KatConfig.SWIPE_NONE || katSwipeDown != KatConfig.SWIPE_NONE) {
+                    // keep the column on screen for tall messages
+                    final float minY = AndroidUtilities.dp(130);
+                    final float maxY = getMeasuredHeight() - AndroidUtilities.dp(150);
+                    if (maxY > minY) {
+                        y = Math.max(minY, Math.min(maxY, y));
+                    }
+                }
+                if (katSwipeOpen) {
+                    final float open = Math.min(1f, (android.os.SystemClock.elapsedRealtime() - katSwipeOpenAt) / 160f);
+                    katSwipeAlpha = open * iconProgress;
+                    katSwipeX = x;
+                    katSwipeY = y;
+                    if (open < 1f) {
+                        invalidate();
+                    }
+                }
                 float scale = slidingBeyondMax ? fillProgress : iconProgress;
 
                 float clearScale = slidingBeyondMax ? 0f : 1f - fillProgress;
@@ -5262,6 +5383,10 @@ public class ChatActivity extends BaseFragment implements
                         maybeStartTrackingSlidingView = true;
                         startedTrackingX = (int) e.getX();
                         startedTrackingY = (int) e.getY();
+                        katResetSwipe();
+                        katSwipeUp = katSwipeAction(KatConfig.getInt(KatConfig.SWIPE_UP), message);
+                        katSwipeDown = katSwipeAction(KatConfig.getInt(KatConfig.SWIPE_DOWN), message);
+                        katSwipeLastY = e.getY();
                     }
                 } else if (slidingView != null && e != null && e.getAction() == MotionEvent.ACTION_MOVE && e.getPointerId(0) == startedTrackingPointerId) {
                     int dx = Math.max(AndroidUtilities.dp(-80), Math.min(0, (int) (e.getX() - startedTrackingX)));
@@ -5279,15 +5404,34 @@ public class ChatActivity extends BaseFragment implements
                             getParent().requestDisallowInterceptTouchEvent(true);
                         }
                     } else if (startedTrackingSlidingView) {
+                        katSwipeLastY = e.getY();
                         if (Math.abs(dx) >= AndroidUtilities.dp(50)) {
                             if (!wasTrackingVibrate) {
                                 try {
                                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                                 } catch (Exception ignore) {}
                                 wasTrackingVibrate = true;
+                                if (!katSwipeOpen && (katSwipeUp != KatConfig.SWIPE_NONE || katSwipeDown != KatConfig.SWIPE_NONE)) {
+                                    AndroidUtilities.cancelRunOnUIThread(katSwipeOpenRunnable);
+                                    AndroidUtilities.runOnUIThread(katSwipeOpenRunnable, org.telegram.ui.Components.KatSwipeActions.HOLD_MS);
+                                }
                             }
                         } else {
                             wasTrackingVibrate = false;
+                            if (!katSwipeOpen) {
+                                AndroidUtilities.cancelRunOnUIThread(katSwipeOpenRunnable);
+                            }
+                        }
+                        if (katSwipeOpen) {
+                            final float moved = e.getY() - katSwipeAnchorY;
+                            final int limit = AndroidUtilities.dp(org.telegram.ui.Components.KatSwipeActions.CHOOSE_DP);
+                            final int slot = moved < -limit && katSwipeUp != KatConfig.SWIPE_NONE ? -1 : moved > limit && katSwipeDown != KatConfig.SWIPE_NONE ? 1 : 0;
+                            if (slot != katSwipeSlot) {
+                                katSwipeSlot = slot;
+                                try {
+                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                } catch (Exception ignore) {}
+                            }
                         }
                         slidingViewSetOffset(dx);
                         MessageObject messageObject = getSlidingMessageObject();
@@ -5300,7 +5444,13 @@ public class ChatActivity extends BaseFragment implements
                         invalidate();
                     }
                 } else if (slidingView != null && (e == null || e.getPointerId(0) == startedTrackingPointerId && (e.getAction() == MotionEvent.ACTION_CANCEL || e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_POINTER_UP))) {
-                    if (e != null && e.getAction() != MotionEvent.ACTION_CANCEL && Math.abs(getSlidingNonAnimationTranslationX(false)) >= AndroidUtilities.dp(50)) {
+                    final int katAction = katSwipeOpen && katSwipeSlot != 0 ? (katSwipeSlot < 0 ? katSwipeUp : katSwipeDown) : KatConfig.SWIPE_NONE;
+                    katResetSwipe();
+                    if (katAction != KatConfig.SWIPE_NONE && e != null && e.getAction() != MotionEvent.ACTION_CANCEL && Math.abs(getSlidingNonAnimationTranslationX(false)) >= AndroidUtilities.dp(50)) {
+                        final MessageObject katMessage = getSlidingMessageObject();
+                        final View katCell = slidingView;
+                        AndroidUtilities.runOnUIThread(() -> katRunSwipeAction(katAction, katMessage, katCell));
+                    } else if (e != null && e.getAction() != MotionEvent.ACTION_CANCEL && Math.abs(getSlidingNonAnimationTranslationX(false)) >= AndroidUtilities.dp(50)) {
                         MessageObject message = getSlidingMessageObject();
                         final boolean allowReplyOnOpenTopic = canSendMessageToTopic(message);
                         if (
@@ -5804,6 +5954,13 @@ public class ChatActivity extends BaseFragment implements
                     drawChatForegroundElements(canvas);
                 }
                 canvas.restore();
+                if (katSwipeOpen && slidingView != null) {
+                    // above every message: the column, its reply icon and the name of the chosen action
+                    Theme.applyServiceShaderMatrix(getMeasuredWidth(), AndroidUtilities.displaySize.y, 0, getY());
+                    katSwipe.draw(canvas, katSwipeX, katSwipeY, katSwipeUp, katSwipeDown, katSwipeSlot, katSwipeAlpha, getThemedPaint(Theme.key_paint_chatActionBackground),
+                        getThemedColor(Theme.key_chat_serviceText), getThemedDrawable(Theme.key_drawable_replyIcon));
+                    katSwipe.drawLabel(canvas, katSwipeUp, katSwipeDown, katSwipeSlot, katSwipeAlpha, getThemedPaint(Theme.key_paint_chatActionBackground), getThemedColor(Theme.key_chat_serviceText));
+                }
             }
 
             protected void drawChatForegroundElements(Canvas canvas, RectF position) {
@@ -8351,6 +8508,7 @@ public class ChatActivity extends BaseFragment implements
 
         actionsButtonsLayout = new ChatActivityActionsButtonsLayout(context, resourceProvider, blurredBackgroundButtonsColorProvider, glassBackgroundDrawableFactory);
         actionsButtonsLayout.setForwardButtonOnClickListener(v -> openForward(false));
+        actionsButtonsLayout.setNoQuoteButtonOnClickListener(v -> openForward(false, true));
         actionsButtonsLayout.setReplyButtonOnClickListener(v -> {
             MessageObject messageObject = null;
             for (int a = 1; a >= 0; a--) {
@@ -8986,6 +9144,7 @@ public class ChatActivity extends BaseFragment implements
                         slidingViewSetOffset(0);
                         slidingView = null;
                     }
+                    katResetSwipe();
                     maybeStartTrackingSlidingView = false;
                     startedTrackingSlidingView = false;
                     if (textSelectionHint != null) {
@@ -13028,6 +13187,10 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void openForward(boolean fromActionBar) {
+        openForward(fromActionBar, false);
+    }
+
+    private void openForward(boolean fromActionBar, boolean noQuote) {
         if (isPeerNoForwards() || hasSelectedNoforwardsMessage()) {
             // We should update text if user changed locale without re-opening chat activity
             String str;
@@ -13092,6 +13255,7 @@ public class ChatActivity extends BaseFragment implements
         if (selectionReactionsOverlay != null && selectionReactionsOverlay.isVisible()) {
             selectionReactionsOverlay.setHiddenByScroll(true);
         }
+        katForwardNoQuote = noQuote;
         Bundle args = new Bundle();
         args.putBoolean("onlySelect", true);
         args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
@@ -20702,6 +20866,8 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                     actionsButtonsLayout.showReplyButton(newVisibility == View.VISIBLE, true);
+                    actionsButtonsLayout.showNoQuoteButton(newVisibility != View.VISIBLE && selectedCount > 1 && chatMode != MODE_SCHEDULED
+                        && cantForwardMessagesCount == 0 && !isPeerNoForwards() && !hasSelectedNoforwardsMessage(), true);
                 }
 
                 if (editItem != null) {
@@ -36354,7 +36520,7 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         ArrayList<MessageObject> fmessages = new ArrayList<>();
-        final boolean noQuote = katForwardNoQuote && forwardingMessage != null && !fragment.isQuote;
+        final boolean noQuote = katForwardNoQuote && !fragment.isQuote;
         if (forwardingMessage != null) {
             if (forwardingMessageGroup != null) {
                 fmessages.addAll(forwardingMessageGroup.messages);
@@ -36391,6 +36557,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (!fragment.isQuote && (dids.size() > 1 || dids.get(0).dialogId == getUserConfig().getClientUserId() || message != null || scheduleDate != 0 || !notify)) {
+            katForwardNoQuote = false;
             return !AlertsCreator.ensurePaidMessagesMultiConfirmationTopicKeys(currentAccount, dids, fmessages.size() + (TextUtils.isEmpty(message) ? 0 : 1), prices -> {
                 if (fragment.resetDelegate) {
                     fragment.setDelegate(null);

@@ -1467,6 +1467,14 @@
     <string name="KatSettingsChats">الدردشات</string>
     <string name="KatSettingsGroups">المجموعات</string>
     <string name="KatSettingsInfo">خيارات لا توجد إلا في Kat</string>
+    <string name="KatForwardNoQuoteShort">بدون اقتباس</string>
+    <string name="KatSwipeSave">حفظ</string>
+    <string name="KatSwipeSaveLong">حفظ في الرسائل المحفوظة</string>
+    <string name="KatSwipeNone">لا شيء</string>
+    <string name="KatSwipeActions">سحب رسالة</string>
+    <string name="KatSwipeUp">إلى الأعلى</string>
+    <string name="KatSwipeDown">إلى الأسفل</string>
+    <string name="KatSwipeActionsInfo">اسحب رسالة إلى اليسار حتى أيقونة الرد وأبقِ إصبعك ثابتًا لحظة: ستظهر إجراءات أخرى. حرّك إصبعك إلى الأعلى أو الأسفل لاختيار أحدها ثم ارفعه. إذا سحبت ورفعت إصبعك بسرعة، فسترد فقط.</string>
     <string name="KatUpdateWhatsNew">ما الجديد</string>
     <string name="KatUpdateVersion">الإصدار %1$s</string>
     <string name="KatUpdateNow">تحديث</string>

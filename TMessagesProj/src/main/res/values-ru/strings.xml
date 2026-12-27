@@ -487,6 +487,14 @@
     <string name="KatSettingsChats">Чаты</string>
     <string name="KatSettingsGroups">Группы</string>
     <string name="KatSettingsInfo">Опции, которые есть только в Kat</string>
+    <string name="KatForwardNoQuoteShort">Без цитаты</string>
+    <string name="KatSwipeSave">Сохранить</string>
+    <string name="KatSwipeSaveLong">Сохранить в Избранное</string>
+    <string name="KatSwipeNone">Ничего</string>
+    <string name="KatSwipeActions">Сдвиг сообщения</string>
+    <string name="KatSwipeUp">Вверх</string>
+    <string name="KatSwipeDown">Вниз</string>
+    <string name="KatSwipeActionsInfo">Сдвиньте сообщение влево до значка ответа и задержите палец на мгновение: появятся другие действия. Проведите пальцем вверх или вниз, чтобы выбрать одно, и отпустите. Если сдвинуть и сразу отпустить, вы просто ответите.</string>
     <string name="KatUpdateWhatsNew">Что нового</string>
     <string name="KatUpdateVersion">Версия %1$s</string>
     <string name="KatUpdateNow">Обновить</string>

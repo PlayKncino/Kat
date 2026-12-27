@@ -54,6 +54,11 @@ public class KatConfig {
     public static final String CHAT_TAP = "chat_tap";
     public static final int CHAT_TAP_INLINE = 0, CHAT_TAP_COUNT = 1, CHAT_TAP_TOP = 2, CHAT_TAP_APP = 3, CHAT_TAP_SETTINGS = 4;
 
+    /** What sliding a message up or down does, once it reached the reply icon and the finger rested there a moment. */
+    public static final String SWIPE_UP = "swipe_up";
+    public static final String SWIPE_DOWN = "swipe_down";
+    public static final int SWIPE_NONE = 0, SWIPE_FORWARD = 1, SWIPE_FORWARD_NO_QUOTE = 2, SWIPE_COPY = 3, SWIPE_SAVE = 4, SWIPE_SELECT = 5, SWIPE_EDIT = 6;
+
     /** The settings that are numbers: default, lowest and highest value. Backups and the reset use this list too. */
     public static final Map<String, int[]> INTS = new LinkedHashMap<>();
     static {
@@ -63,6 +68,8 @@ public class KatConfig {
         INTS.put(CHAT_TAP, new int[]{CHAT_TAP_INLINE, CHAT_TAP_INLINE, CHAT_TAP_SETTINGS});
         INTS.put(VIDEO_QUALITY, new int[]{VIDEO_NORMAL, VIDEO_NORMAL, VIDEO_MAX});
         INTS.put(STICKER_SIZE, new int[]{100, STICKER_SIZE_MIN, STICKER_SIZE_MAX});
+        INTS.put(SWIPE_UP, new int[]{SWIPE_FORWARD, SWIPE_NONE, SWIPE_EDIT});
+        INTS.put(SWIPE_DOWN, new int[]{SWIPE_COPY, SWIPE_NONE, SWIPE_EDIT});
     }
 
     /** Every setting with its default value, in the order they are shown. */

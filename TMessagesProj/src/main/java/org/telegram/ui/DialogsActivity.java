@@ -7073,6 +7073,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onResume() {
         super.onResume();
         org.telegram.messenger.KatWelcome.check(currentAccount);   // Kat: the welcome after signing in, an update's notes
+        if (!onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+            KatPoliciesActivity.check(this);   // Kat: who was signed in before the policies came accepts them once
+        }
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();

@@ -524,7 +524,7 @@ public class KatPeerInfoView extends LinearLayout {
         app.setText("Kat Messenger");
         final TextView date = text(13, false, false);
         date.setTextColor(0xCCFFFFFF);
-        date.setText(LocaleController.getInstance().getFormatterYearMax().format(new Date()));
+        date.setText(org.telegram.messenger.KatBranding.cardDate(System.currentTimeMillis()));
         mark.addView(logo, LayoutHelper.createLinear(26, 26));
         mark.addView(app, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 8, 0, 8, 0));
         mark.addView(date, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));

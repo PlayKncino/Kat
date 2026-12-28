@@ -33,7 +33,6 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.util.ArrayList;
-import java.util.Date;
 
 /** Kat: a group's top (KatGroupTop): its rows, in KatTopSheet and in the picture to send. */
 public class KatTopView extends View {
@@ -314,7 +313,7 @@ public class KatTopView extends View {
         final float date = 56 * u + textPaint.measureText("Kat Messenger") + 10 * u;
         textPaint.setColor(0xCCFFFFFF);
         textPaint.setTextSize(14 * u);
-        canvas.drawText(LocaleController.getInstance().getFormatterYearMax().format(new Date()), date, (foot + 5.5f) * u, textPaint);
+        canvas.drawText(org.telegram.messenger.KatBranding.cardDate(System.currentTimeMillis()), date, (foot + 5.5f) * u, textPaint);
         return bitmap;
     }
 }

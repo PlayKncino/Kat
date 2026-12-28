@@ -17,6 +17,13 @@
     <string name="KatGroupBotPromoteButton">Make admin</string>
     <string name="KatGroupBotOpenAnyway">Open settings</string>
     <string name="KatSettingsInfo">Options that only Kat has</string>
+    <string name="KatCardDate">MMMM d, yyyy</string>
+    <string name="KatPolicies">Privacy policy</string>
+    <string name="KatPoliciesInfo">What data Kat Messenger and @HeyKatAI use, what for and how to delete it.</string>
+    <string name="KatPoliciesLogin">By continuing, you accept the *privacy policies* of Kat Messenger and @HeyKatAI.</string>
+    <string name="KatPoliciesAcceptText">To keep using Kat Messenger, accept the privacy policies of Kat Messenger and @HeyKatAI. They explain what data the app and the bot use, what for and how to delete it.</string>
+    <string name="KatPoliciesAccept">Accept</string>
+    <string name="KatPoliciesSee">See policies</string>
     <string name="KatForwardNoQuoteShort">No quote</string>
     <string name="KatSwipeSave">Save</string>
     <string name="KatSwipeSaveLong">Save to Saved Messages</string>

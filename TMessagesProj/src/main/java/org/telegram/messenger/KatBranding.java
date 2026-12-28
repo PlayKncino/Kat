@@ -101,4 +101,28 @@ public class KatBranding {
         }
         return smsHash;
     }
+
+    /**
+     * "27 de Diciembre, 2026": the date on Kat's pictures (the top and the message counts), next to "Kat Messenger".
+     * With dots (27.12.2026) it read like the app's version; this is the bot's way, with the month's name (a capital
+     * in es and pt, as the owner wrote it).
+     */
+    public static String cardDate(long millis) {
+        final java.util.Locale locale = LocaleController.getInstance().getCurrentLocale() != null ? LocaleController.getInstance().getCurrentLocale() : java.util.Locale.getDefault();
+        String date;
+        try {
+            date = org.telegram.messenger.time.FastDateFormat.getInstance(LocaleController.getString(R.string.KatCardDate), locale).format(millis);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return LocaleController.getInstance().getFormatterYearMax().format(millis);
+        }
+        final String lang = locale.getLanguage();
+        if ("es".equals(lang) || "pt".equals(lang)) {
+            final int at = date.indexOf(" de ") + 4;
+            if (at >= 4 && at < date.length()) {
+                date = date.substring(0, at) + date.substring(at, at + 1).toUpperCase(locale) + date.substring(at + 1);
+            }
+        }
+        return date;
+    }
 }

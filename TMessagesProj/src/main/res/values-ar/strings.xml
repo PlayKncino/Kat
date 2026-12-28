@@ -1467,6 +1467,13 @@
     <string name="KatSettingsChats">الدردشات</string>
     <string name="KatSettingsGroups">المجموعات</string>
     <string name="KatSettingsInfo">خيارات لا توجد إلا في Kat</string>
+    <string name="KatCardDate">d MMMM، yyyy</string>
+    <string name="KatPolicies">سياسة الخصوصية</string>
+    <string name="KatPoliciesInfo">ما البيانات التي يستخدمها Kat Messenger و@HeyKatAI، ولماذا، وكيف تحذفها.</string>
+    <string name="KatPoliciesLogin">بالمتابعة، فإنك توافق على *سياسات الخصوصية* لـ Kat Messenger و@HeyKatAI.</string>
+    <string name="KatPoliciesAcceptText">لمواصلة استخدام Kat Messenger، وافق على سياسات الخصوصية لـ Kat Messenger و@HeyKatAI. فهي توضح البيانات التي يستخدمها التطبيق والبوت، ولماذا، وكيف تحذفها.</string>
+    <string name="KatPoliciesAccept">موافق</string>
+    <string name="KatPoliciesSee">عرض السياسات</string>
     <string name="KatForwardNoQuoteShort">بدون اقتباس</string>
     <string name="KatSwipeSave">حفظ</string>
     <string name="KatSwipeSaveLong">حفظ في الرسائل المحفوظة</string>

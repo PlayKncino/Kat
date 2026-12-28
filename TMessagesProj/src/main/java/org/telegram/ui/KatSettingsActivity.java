@@ -75,6 +75,7 @@ public class KatSettingsActivity extends UniversalFragment {
     private static final int ID_CHAT_TAP = 50;
     private static final int ID_SWIPE_UP = 60;
     private static final int ID_SWIPE_DOWN = 61;
+    private static final int ID_POLICIES = 62;
 
 
     private static final int REQUEST_IMPORT = 7301;
@@ -194,6 +195,8 @@ public class KatSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(getString(R.string.KatBackupInfo)));
         items.add(UItem.asButton(ID_RESET, R.drawable.msg_reset, getString(R.string.KatResetSettings)).red());
         items.add(UItem.asShadow(getString(R.string.KatResetSettingsInfo)));
+        items.add(UItem.asButton(ID_POLICIES, R.drawable.msg_policy, getString(R.string.KatPolicies)));
+        items.add(UItem.asShadow(getString(R.string.KatPoliciesInfo)));
     }
 
     @Override
@@ -311,6 +314,9 @@ public class KatSettingsActivity extends UniversalFragment {
                 return;
             case ID_RESET:
                 askReset();
+                return;
+            case ID_POLICIES:
+                presentFragment(new KatPoliciesActivity());
                 return;
             default:
                 return;

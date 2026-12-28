@@ -1833,6 +1833,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (!res.user.bot) {
             org.telegram.messenger.KatWelcome.onLogin(currentAccount, res.user.id, afterSignup);
         }
+        KatPoliciesActivity.accepted();   // Kat: the phone number's screen says signing in accepts them
         MediaDataController.getInstance(currentAccount).loadStickersByEmojiOrName(AndroidUtilities.STICKERS_PLACEHOLDER_PACK_NAME, false, true);
 
         needFinishActivity(afterSignup, res.setup_password_required, res.otherwise_relogin_days);
@@ -2070,6 +2071,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private CheckBoxCell syncContactsBox;
         private CheckBoxCell testBackendCheckBox;
         private TextView katBotLogin;
+        private TextView katPolicies;
 
         @CountryState
         private int countryState = COUNTRY_STATE_NOT_SET_OR_VALID;
@@ -2610,6 +2612,35 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 katBotLogin.setOnClickListener(v -> katShowBotLogin());
                 addView(katBotLogin, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40, Gravity.CENTER_HORIZONTAL, 16, 8, 16, 0));
                 bottomMargin -= 48;
+
+                // Kat: signing in accepts Kat Messenger's and @HeyKatAI's policies (KatPoliciesActivity)
+                katPolicies = new TextView(context);
+                katPolicies.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+                katPolicies.setGravity(Gravity.CENTER);
+                katPolicies.setLineSpacing(dp(2), 1.0f);
+                katPolicies.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
+                final String policies = getString(R.string.KatPoliciesLogin);
+                final SpannableStringBuilder policiesText = new SpannableStringBuilder(policies);
+                final int start = policies.indexOf('*'), end = policies.lastIndexOf('*');
+                if (start != -1 && end > start) {
+                    policiesText.replace(end, end + 1, "");
+                    policiesText.replace(start, start + 1, "");
+                    policiesText.setSpan(new ClickableSpan() {
+                        @Override
+                        public void updateDrawState(TextPaint ds) {
+                            super.updateDrawState(ds);
+                            ds.setUnderlineText(false);
+                        }
+
+                        @Override
+                        public void onClick(View widget) {
+                            presentFragment(new KatPoliciesActivity());
+                        }
+                    }, start, end - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                katPolicies.setText(policiesText);
+                addView(katPolicies, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, 4, 24, 0));
+                bottomMargin -= 40;
             }
 
             if (bottomMargin > 0 && !AndroidUtilities.isSmallScreen()) {
@@ -2816,6 +2847,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 final int katColor = Theme.getColor(Theme.key_chat_messageLinkIn);
                 katBotLogin.setTextColor(katColor);
                 katBotLogin.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(20), 0, Theme.multAlpha(katColor, 0.15f)));
+            }
+            if (katPolicies != null) {
+                katPolicies.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
+                katPolicies.setLinkTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteLinkText));
             }
             if (testBackendCheckBox != null) {
                 testBackendCheckBox.setSquareCheckBoxColor(Theme.key_checkboxSquareUnchecked, Theme.key_checkboxSquareBackground, Theme.key_checkboxSquareCheck);

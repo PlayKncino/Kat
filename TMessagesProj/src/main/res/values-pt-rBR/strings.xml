@@ -1473,6 +1473,13 @@
     <string name="KatSettingsChats">Chats</string>
     <string name="KatSettingsGroups">Grupos</string>
     <string name="KatSettingsInfo">Opções que só o Kat tem</string>
+    <string name="KatCardDate">d \'de\' MMMM, yyyy</string>
+    <string name="KatPolicies">Política de privacidade</string>
+    <string name="KatPoliciesInfo">Quais dados o Kat Messenger e o @HeyKatAI usam, para quê e como apagá-los.</string>
+    <string name="KatPoliciesLogin">Ao continuar, você aceita as *políticas de privacidade* do Kat Messenger e do @HeyKatAI.</string>
+    <string name="KatPoliciesAcceptText">Para continuar usando o Kat Messenger, aceite as políticas de privacidade do Kat Messenger e do @HeyKatAI. Elas explicam quais dados o app e o bot usam, para quê e como apagá-los.</string>
+    <string name="KatPoliciesAccept">Aceitar</string>
+    <string name="KatPoliciesSee">Ver políticas</string>
     <string name="KatForwardNoQuoteShort">Sem citar</string>
     <string name="KatSwipeSave">Salvar</string>
     <string name="KatSwipeSaveLong">Salvar em Mensagens Salvas</string>

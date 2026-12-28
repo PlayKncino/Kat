@@ -230,6 +230,13 @@
     <string name="KatSettingsChats">聊天</string>
     <string name="KatSettingsGroups">群组</string>
     <string name="KatSettingsInfo">Kat 独有的选项</string>
+    <string name="KatCardDate">yyyy年M月d日</string>
+    <string name="KatPolicies">隐私政策</string>
+    <string name="KatPoliciesInfo">Kat Messenger 和 @HeyKatAI 使用哪些数据、用途以及如何删除。</string>
+    <string name="KatPoliciesLogin">继续即表示你接受 Kat Messenger 和 @HeyKatAI 的*隐私政策*。</string>
+    <string name="KatPoliciesAcceptText">要继续使用 Kat Messenger，请接受 Kat Messenger 和 @HeyKatAI 的隐私政策。其中说明了应用和机器人使用哪些数据、用途以及如何删除。</string>
+    <string name="KatPoliciesAccept">接受</string>
+    <string name="KatPoliciesSee">查看政策</string>
     <string name="KatForwardNoQuoteShort">无引用</string>
     <string name="KatSwipeSave">保存</string>
     <string name="KatSwipeSaveLong">保存到收藏夹</string>

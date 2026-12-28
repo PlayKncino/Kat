@@ -1,0 +1,98 @@
+<section id="kat">
+<h1>Política de privacidade do Kat Messenger</h1>
+<p>Última atualização: 27 de dezembro de 2026</p>
+<p>O Kat Messenger ("o app") é um cliente não oficial do Telegram, desenvolvido pela equipe do Kat Messenger. Não é afiliado ao Telegram FZ-LLC. Ao entrar no app, você aceita esta política e a política de privacidade do bot @HeyKatAI (veja a seção 3).</p>
+<h2>1. Telegram</h2>
+<p>Ao usar o app, você entra no Telegram. Suas mensagens, contatos, arquivos e demais dados da conta são enviados aos servidores do Telegram e seguem a política de privacidade do Telegram: <a href="https://telegram.org/privacy">https://telegram.org/privacy</a> O app guarda no seu telefone uma cópia em cache dos seus chats, igual ao app oficial.</p>
+<h2>2. O que o app faz com as permissões do seu telefone</h2>
+<p>Só quando você usa a função correspondente:</p>
+<ul><li>Contatos: para encontrar seus contatos no Telegram (você pode recusar).</li><li>Localização: para compartilhar sua localização em um chat.</li><li>Câmera e microfone: para fotos, vídeos, mensagens de voz e chamadas.</li><li>Fotos e arquivos: para enviá-los ou salvá-los.</li><li>Notificações: para avisar sobre novas mensagens.</li></ul>
+<h2>3. O bot @HeyKatAI</h2>
+<p>Algumas funções do Kat Messenger usam o bot @HeyKatAI, que é nosso. Quando você as usa, o bot recebe:</p>
+<ul><li>Seu ID do Telegram, seu nome e idioma (o que o Telegram dá a qualquer bot).</li><li>Para contagens e tops de mensagens: os números de mensagens e os IDs das pessoas do top (guardados entre 15 minutos e 7 dias para que a próxima contagem seja mais rápida), e as imagens que você decide compartilhar.</li><li>Para os selos e a moderação: sua função no grupo e os comandos que você envia com os botões.</li></ul>
+<p>Esses dados são usados só para oferecer essas funções. Não são vendidos nem compartilhados com anunciantes. A política de privacidade completa do bot está no app (Configurações do Kat → Política de privacidade) e no seu Mini App (comando /policies).</p>
+<h2>4. Serviços do Google</h2>
+<ul><li>Firebase Cloud Messaging: para receber notificações push (o Google recebe um identificador do dispositivo).</li><li>Google Play Services: mapas, localização, leitura de códigos QR e verificação do app.</li></ul>
+<h2>5. Apagar seus dados</h2>
+<ul><li>Sua conta do Telegram: Configurações → Privacidade e Segurança → Excluir minha conta, ou em <a href="https://my.telegram.org/deactivate">https://my.telegram.org/deactivate</a></li><li>Seus dados no @HeyKatAI: peça em <a href="https://github.com/PlayKncino/Kat/issues">https://github.com/PlayKncino/Kat/issues</a> (sem publicar dados pessoais na mensagem) e diremos como confirmar pela sua conta do Telegram.</li><li>Os dados guardados no telefone são apagados ao desinstalar o app.</li></ul>
+<h2>6. Menores</h2>
+<p>O app não é destinado a menores de 13 anos (ou a idade mínima do seu país).</p>
+<h2>7. Contato</h2>
+<p><a href="https://github.com/PlayKncino/Kat/issues">https://github.com/PlayKncino/Kat/issues</a></p>
+</section>
+<section id="bot">
+<h1>Política de Privacidade · @HeyKatAI</h1>
+<p>Esta política explica quais informações o @HeyKatAI trata, para que as usa e como você pode controlá-las. Ao interagir com o bot, você aceita os termos aqui estabelecidos.</p>
+<p class="updated">Última atualização: 4 de novembro de 2026.</p>
+<h2>1. Onde o bot funciona</h2>
+<p>O bot e seu Mini App funcionam na plataforma serverless do Telegram: código, arquivos e banco de dados ficam nos servidores do Telegram. Algumas funções enviam dados a serviços externos (veja «Serviços de terceiros»).</p>
+<h2>2. Dados que são guardados</h2>
+<ul>
+<li><b>Dados da sua conta:</b> seu ID do Telegram, o idioma do seu aplicativo e seu @username ligado ao ID (para comandos como /give ou /ban encontrarem você pelo @username). Seu nome visível também fica em alguns registros (pagamentos, CAPTCHA, jogos).</li>
+<li><b>Conversa com a IA:</b> suas últimas mensagens com a IA (é uma só conversa em todos os chats), com os arquivos que enviou. São 10 por padrão; pode escolher até 20, ou até 100 com tokens infinitos. Pode apagá-la em Configurações ou com /new_chat.</li>
+<li><b>Memória da IA:</b> um resumo do que você diz sobre si (nome preferido, interesses, relações, planos e instruções para a IA), cada item com a citação que o sustenta e a data, mais o que você mesmo escrever nela. Só aprende das suas mensagens, nunca do que outros dizem de você, e dados sensíveis não são guardados a menos que peça. Pode ver, editar e apagar em Configurações.</li>
+<li><b>Personalidade da IA:</b> a que você escolhe, ou o texto que escreve para a personalizada (em um grupo, o texto dos admins); a IA o recebe para responder nesse tom.</li>
+<li><b>Contexto do grupo:</b> nos grupos onde o bot está, guardam-se as últimas 25 mensagens, ou quantas os admins escolherem (de nenhuma a 50) (o texto e o tipo de arquivo, não o arquivo) para a IA entender o que se discute. Inclui mensagens de membros que não usam o bot e as que começam com <code>//</code>.</li>
+<li><b>Contagem de mensagens:</b> quantas mensagens cada pessoa envia em cada grupo, por hora e por dia, e o total, para /mymessages e o painel do app. O texto não é guardado.</li>
+<li><b>Localização:</b> só é guardada se você a salvar (o lugar, as coordenadas e o fuso). Os detalhes só aparecem no seu chat privado e no Mini App; em um grupo, /location não os mostra e /weather, /clock e /earthquake dizem «sua localização salva», embora os resultados possam dar pistas da região. A IA sabe o nome do lugar e pode mencioná-lo. Para um grupo, /timezone guarda só o fuso, nunca o lugar.</li>
+<li><b>Fuso do aparelho:</b> cada vez que abre o Mini App, guarda-se o nome do fuso do seu aparelho (por exemplo, America/Santiago), sem sua localização exata e sem pedir permissão, substituindo o anterior. Se não tiver localização salva, ou se o escolher em Configurações → Data e hora, suas datas e seu /daily o seguem, e a IA o recebe para saber sua hora.</li>
+<li><b>Mensagens agendadas:</b> o texto, destino e datas de cada uma, até terminar ou você apagá-la.</li>
+<li><b>Respostas automáticas (Telegram Business):</b> se conectar o bot à sua conta, guardam-se a conexão, suas instruções e as últimas 20 mensagens de cada chat que ele responde: as de quem escreve para você, mesmo que não use o bot, e suas respostas.</li>
+<li><b>MicroApps:</b> o identificador do arquivo no Telegram de cada /crearapp e seu nome como autor. O código só é guardado temporariamente enquanto está em uso. Dos MicroApps que salva na tela inicial: o nome, o ícone e o autor; se você o criou, quem tem uma cópia vê o nome e o ícone que escolher. Se compartilhar um com .myapp, quem tiver a mensagem pode abri-lo e salvar uma cópia enquanto você o mantiver; a mensagem mostra seu nome. Para mostrar quantos usuários abriram e salvaram cada um, guardam-se os IDs do Telegram de quem o fez; só os totais são mostrados. Quem criou um MicroApp pode editar o código: os links abrem a última versão, quem o salvou escolhe se atualiza, e o chat de registro recebe cada versão. O que um app guarda enquanto você o usa (até 32 KB por app) fica sob seu ID e aquele app; só ele recebe, e o criador não vê, a menos que o próprio app envie a outro lugar. À parte, um app pode guardar uma entrada sua compartilhada com todos os usuários (como sua pontuação em um ranking): o criador e quem usa o app a veem, com seu nome do Telegram e uma chave criada só para aquele app (nunca seu ID nem @username); se apagar os dados do app, essa chave muda. É apagada após 6 meses sem atualização, ou com o app.</li>
+<li><b>Denúncias de grupo:</b> cada /report (a mensagem denunciada, o autor e quem denunciou) e as configurações de denúncias do grupo.</li>
+<li><b>Economia e jogos:</b> seu inventário (tokens e itens), o histórico de tokens dos últimos 30 dias e seus totais, a sequência do /daily, estatísticas de trivia e seus jogos.</li>
+<li><b>Preferências:</b> unidades, formato de hora, a ordem da tela inicial, configurações da IA, e o idioma e o filtro yandere de cada chat.</li>
+<li><b>Pagamentos com Telegram Stars:</b> cada pagamento (ID da transação, valor, data e o que comprou) e seus reembolsos. O Telegram processa os pagamentos: o bot nunca recebe dados de cartão ou meio de pagamento.</li>
+<li><b>Segurança e limites:</b> os horários dos seus usos de IA nas últimas 24 horas, os das últimas ativações do /daily (para o CAPTCHA), os tempos de espera dos comandos e um hash do texto das suas mensagens recentes por 1 hora, para não repetir comandos quando o Telegram reenvia uma mensagem sem mudanças.</li>
+<li><b>Os chats do bot:</b> quais chats privados e grupos o bot tem, com o título de cada grupo, para poder enviar avisos gerais sobre o bot.</li>
+</ul>
+<h2>3. Registros e acesso do administrador</h2>
+<p>O bot envia um relatório de ações importantes a um chat privado de registro: consultas à IA (com sua mensagem e a resposta completa do modelo), imagens geradas e sua descrição, lugares consultados (o nome), respostas automáticas (com o nome de quem escreveu e suas instruções), pagamentos, presentes, compras, /daily, trivia, jogos e comandos como /inventory. Também recebe uma cópia do arquivo de cada MicroApp quando é aberto ou salvo, com o código, e o administrador pode ver os MicroApps e atalhos criados, o código e quem os criou ou salvou.</p>
+<p>O administrador do bot também pode consultar o banco de dados e o contexto de IA de um usuário com ferramentas internas. Tudo isso é usado exclusivamente para monitoramento, detecção de erros, prevenção de abusos e tratamento de reclamações. Conforme a gravidade da situação, podemos contatar o usuário.</p>
+<h2>4. Como a informação é usada</h2>
+<ul>
+<li>Executar as funções que você usa e personalizar as respostas da IA.</li>
+<li>Aplicar limites, tempos de espera e controles contra abusos.</li>
+<li>Entregar compras e processar reembolsos.</li>
+<li>Resolver problemas técnicos e tratar reclamações.</li>
+<li>Enviar avisos sobre o bot aos seus chats.</li>
+</ul>
+<p>Suas informações não são vendidas nem usadas para publicidade.</p>
+<h2>5. Serviços de terceiros</h2>
+<p>Algumas funções enviam dados a estes serviços, que têm suas próprias políticas de privacidade, fora do nosso controle:</p>
+<ul>
+<li><b>Google Gemini:</b> respostas da IA, /img, a memória, trivia, traduções, respostas automáticas e a checagem de spam do /report. Recebe suas mensagens à IA e seus arquivos, sua memória, o nome e o fuso da sua localização salva, o contexto do grupo, dados do chat (como seu cargo ou a lista de admins), mensagens de quem escreve para você se usar respostas automáticas, mensagens denunciadas em que não se achou outra infração, e vídeos e GIFs denunciados cuja miniatura não mostrou nada. Com a ferramenta Google Maps ativada, no privado também recebe suas coordenadas salvas.</li>
+<li><b>OpenAI (moderação):</b> a revisão do /report e a revisão automática por IA dos grupos que a ativam. Recebe o texto e a imagem da mensagem (de uma figurinha animada, GIF ou vídeo, a miniatura; na revisão automática, também vários quadros do vídeo, extraídos pelo serviço do próprio bot no Google Cloud, que não os guarda) e, se o grupo escolheu, a foto e a bio do perfil denunciado. Só responde pontuações por categoria; o bot não envia nomes nem identificadores.</li>
+<li><b>OpenStreetMap (Nominatim), TimeZoneDB, Google Weather, OpenWeather e USGS:</b> o lugar ou as coordenadas que consulta com /mylocation, /weather, /clock, /earthquake e /timezone, e na tela de localização e painéis do app. Ao ver o clima no app, seu aparelho baixa os ícones direto do Google ou OpenWeather, que recebem seu IP.</li>
+<li><b>QuickChart:</b> o gráfico de /topjoker, com @usernames ou nomes e suas contagens.</li>
+<li><b>Klipy:</b> suas buscas em /gif e /sticker, junto com seu ID do Telegram.</li>
+<li><b>yande.re:</b> as tags que busca com /yandere.</li>
+<li><b>Wikipedia:</b> suas buscas em /wiki.</li>
+<li><b>math.js:</b> as expressões do /calc que o bot não resolve sozinho.</li>
+</ul>
+<p>Ao usar o Mini App, seu aparelho se conecta diretamente, com seu IP, ao <b>OpenStreetMap</b> (imagens do mapa e a área que vê) e a <b>unpkg.com</b> (o código do mapa). Se tocar em <b>Abrir no Maps</b>, o Google Maps abre com essas coordenadas.</p>
+<h2>6. Retenção e exclusão de dados</h2>
+<ul>
+<li><b>São apagados automaticamente:</b>
+<ul>
+<li>Hashes de mensagens: 1 hora.</li>
+<li>Dados de trivia: 1 dia.</li>
+<li>Tempos de espera: 2 dias.</li>
+<li>O código temporário de um MicroApp: 1 dia sem uso.</li>
+<li>Dados que um app guarda para você (pontuações, histórico e afins): 6 meses sem abri-lo.</li>
+<li>MicroApps e jogos da velha terminados: 7 dias. Os MicroApps e atalhos salvos na tela inicial não expiram: ficam até você apagá-los. Se apagar um app, ele fica na Lixeira por até 7 dias. Os rascunhos da IA ficam até você terminá-los ou apagá-los, e somem após 30 dias sem alterações. As salas de jogo de um app guardam quem está nelas e o estado do jogo, e somem após um dia sem jogadas; os outros jogadores veem seu nome do Telegram (nunca seu ID nem @username). Quem criou um app pode apagá-lo para todos, junto com os dados guardados de cada usuário.</li>
+<li>Contagem de mensagens por hora: cerca de 8 dias; por dia: 1 ano.</li>
+<li>Histórico de tokens, lugares consultados, faturas não pagas e denúncias: 30 dias.</li>
+<li>Sua conversa com a IA: após 30 dias sem usá-la; a memória sobre você, após 6 meses.</li>
+<li>O contexto de um grupo e os chats de respostas automáticas: após 30 dias sem mensagens.</li>
+<li>As contagens de um grupo: após 6 meses sem mensagens.</li>
+</ul></li>
+<li><b>Você mesmo pode apagar:</b> sua conversa com a IA e a memória (em Configurações), sua localização (em Configurações ou com /deletelocation), suas mensagens agendadas (no Calendário ou com /scheduled), seus MicroApps salvos (na tela inicial), os não salvos que criou (na Lixeira), os rascunhos da IA e os dados que um app guardou (nas informações dele). Para o bot parar de responder por você, desconecte-o nas configurações do Telegram Business.</li>
+<li><b>O resto</b> (inventário, sequência, estatísticas, totais de mensagens, preferências…) fica guardado enquanto você usar o bot. Pode pedir a exclusão escrevendo a @KatySupports. Os registros de pagamento são mantidos para poder tratar reembolsos.</li>
+</ul>
+<h2>7. Alterações na Política de Privacidade</h2>
+<p>Reservamo-nos o direito de atualizar esta política a qualquer momento. Em caso de mudanças significativas, os usuários serão avisados.</p>
+<h2>8. Contato</h2>
+<p>Para dúvidas ou pedidos sobre privacidade, fale conosco no grupo @ElixirAnecdotas ou, de forma mais privada, em @KatySupports.</p>
+<p class="updated">© 2026 @HeyKatAI. Todos os direitos reservados. O uso deste bot implica a aceitação desta política de privacidade e de suas futuras atualizações.</p>
+</section>

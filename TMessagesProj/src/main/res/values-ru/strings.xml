@@ -487,6 +487,13 @@
     <string name="KatSettingsChats">Чаты</string>
     <string name="KatSettingsGroups">Группы</string>
     <string name="KatSettingsInfo">Опции, которые есть только в Kat</string>
+    <string name="KatCardDate">d MMMM yyyy</string>
+    <string name="KatPolicies">Политика конфиденциальности</string>
+    <string name="KatPoliciesInfo">Какие данные используют Kat Messenger и @HeyKatAI, зачем и как их удалить.</string>
+    <string name="KatPoliciesLogin">Продолжая, вы принимаете *политику конфиденциальности* Kat Messenger и @HeyKatAI.</string>
+    <string name="KatPoliciesAcceptText">Чтобы продолжить пользоваться Kat Messenger, примите политику конфиденциальности Kat Messenger и @HeyKatAI. В ней сказано, какие данные используют приложение и бот, зачем и как их удалить.</string>
+    <string name="KatPoliciesAccept">Принять</string>
+    <string name="KatPoliciesSee">Открыть</string>
     <string name="KatForwardNoQuoteShort">Без цитаты</string>
     <string name="KatSwipeSave">Сохранить</string>
     <string name="KatSwipeSaveLong">Сохранить в Избранное</string>

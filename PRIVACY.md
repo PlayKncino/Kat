@@ -1,9 +1,12 @@
 # Política de privacidad de Kat Messenger
 
-Última actualización: 20 de diciembre de 2026
+Español · [English](PRIVACY.en.md) · [العربية](PRIVACY.ar.md) · [Português](PRIVACY.pt.md) · [Русский](PRIVACY.ru.md) · [中文](PRIVACY.zh.md)
+
+Última actualización: 27 de diciembre de 2026
 
 Kat Messenger ("la app") es un cliente no oficial de Telegram, desarrollado por el equipo de Kat Messenger.
 No está afiliado a Telegram FZ-LLC.
+Al iniciar sesión en la app, aceptas esta política y la política de privacidad del bot @HeyKatAI (ver la sección 3).
 
 ## 1. Telegram
 
@@ -28,6 +31,7 @@ Algunas funciones de Kat Messenger usan el bot @HeyKatAI, que es nuestro. Cuando
   15 minutos y 7 días para que el siguiente conteo sea más rápido), y las imágenes que decides compartir.
 - Para las insignias y la moderación: tu rol en el grupo y los comandos que envías con los botones.
 Estos datos se usan solo para dar esas funciones. No se venden ni se comparten con anunciantes.
+La política de privacidad completa del bot está en la app (Ajustes de Kat → Políticas de privacidad) y en su Mini App (comando /policies).
 
 ## 4. Servicios de Google
 

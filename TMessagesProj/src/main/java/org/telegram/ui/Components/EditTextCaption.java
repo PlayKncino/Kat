@@ -364,6 +364,54 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
         );
     }
 
+    /** Kat: the selected text becomes a mention of the person chosen in {@link KatMentionDialog}. */
+    public void makeSelectedMention() {
+        final int start;
+        final int end;
+        if (selectionStart >= 0 && selectionEnd >= 0) {
+            start = selectionStart;
+            end = selectionEnd;
+            selectionStart = selectionEnd = -1;
+        } else {
+            start = getSelectionStart();
+            end = getSelectionEnd();
+        }
+        if (start < 0 || end <= start) {
+            return;
+        }
+        KatMentionDialog.show(getContext(), resourcesProvider, (userId, known) -> {
+            final Editable editable = getText();
+            if (end > editable.length()) {
+                return;
+            }
+            final CharacterStyle[] spans = editable.getSpans(start, end, CharacterStyle.class);
+            if (spans != null) {
+                for (CharacterStyle oldSpan : spans) {
+                    if (oldSpan instanceof URLSpanReplacement || oldSpan instanceof URLSpanUserMention) {
+                        final int spanStart = editable.getSpanStart(oldSpan);
+                        final int spanEnd = editable.getSpanEnd(oldSpan);
+                        editable.removeSpan(oldSpan);
+                        if (spanStart < start) {
+                            editable.setSpan(oldSpan, spanStart, start, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        }
+                        if (spanEnd > end) {
+                            editable.setSpan(oldSpan, end, spanEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        }
+                    }
+                }
+            }
+            try {
+                // a person the app does not know yet cannot be a real mention: a link to their profile works the same when tapped
+                editable.setSpan(known ? new URLSpanUserMention(String.valueOf(userId), 3) : new URLSpanReplacement("tg://user?id=" + userId), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } catch (Exception ignore) {}
+            if (delegate != null) {
+                delegate.onSpansChanged();
+            }
+            requestFocus();
+            setSelection(end);
+        });
+    }
+
     public interface InputDialogCallback {
         void run(String value);
     }
@@ -799,6 +847,9 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
             return true;
         } else if (itemId == R.id.menu_link) {
             makeSelectedUrl();
+            return true;
+        } else if (itemId == R.id.menu_mention) {
+            makeSelectedMention();
             return true;
         } else if (itemId == R.id.menu_strike) {
             makeSelectedStrike();

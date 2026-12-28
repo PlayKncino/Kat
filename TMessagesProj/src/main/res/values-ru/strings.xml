@@ -487,6 +487,11 @@
     <string name="KatSettingsChats">Чаты</string>
     <string name="KatSettingsGroups">Группы</string>
     <string name="KatSettingsInfo">Опции, которые есть только в Kat</string>
+    <string name="KatMention">Упоминание</string>
+    <string name="KatMentionHint">ID или имя</string>
+    <string name="KatMentionHintGroup">ID или поиск участника</string>
+    <string name="KatMentionUseId">Упомянуть этот ID</string>
+    <string name="KatCopyId">Копировать ID</string>
     <string name="KatCardDate">d MMMM yyyy</string>
     <string name="KatPolicies">Политика конфиденциальности</string>
     <string name="KatPoliciesInfo">Какие данные используют Kat Messenger и @HeyKatAI, зачем и как их удалить.</string>

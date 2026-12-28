@@ -623,6 +623,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int kat_removed = 1102;
     private final static int kat_admins = 1103;
     private final static int kat_log = 1104;
+    private final static int kat_copy_id = 1105;
     private final static int copy_link_profile = 42;
     private final static int set_username = 43;
     private final static int bot_privacy = 44;
@@ -3098,6 +3099,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 } else if (id == report) {
                     ReportBottomSheet.openChat(ProfileActivity.this, getDialogId());
+                } else if (id == kat_copy_id) {
+                    if (AndroidUtilities.addToClipboard(String.valueOf(KatIdCell.getDisplayId(userId, currentChat)))) {
+                        BulletinFactory.of(ProfileActivity.this).createKatCopyBulletin().show();
+                    }
                 } else if (id == kat_log) {
                     presentFragment(new ChannelAdminLogActivity(currentChat));
                 } else if (id == kat_permissions || id == kat_removed || id == kat_admins) {
@@ -13407,6 +13412,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 otherItem.addSubItem(leave_group, R.drawable.msg_leave, LocaleController.getString(R.string.DeleteAndExit));
                 leaveAction = true;
             }
+        }
+
+        if (userId != 0 || chatId != 0) {
+            // Kat: the ID and DC are always here, also when they are not shown in the profile
+            final long katId = KatIdCell.getDisplayId(userId, currentChat);
+            final int katDc = KatIdCell.getDc(currentAccount, userId != 0 ? getMessagesController().getUser(userId) : null, currentChat);
+            final ActionBarMenuSubItem idItem = otherItem.addSubItem(kat_copy_id, R.drawable.msg_copy, getString(R.string.KatCopyId));
+            idItem.setSubtext(katDc > 0 ? katId + " · DC " + katDc : String.valueOf(katId));
         }
 
         if (imageUpdater != null) {

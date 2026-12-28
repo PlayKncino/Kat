@@ -79,7 +79,7 @@ public class KatConfig {
         DEFAULTS.put(BOT_ON_TOP, true);
         DEFAULTS.put(BOT_BUTTON_IN_CHATS, true);
         DEFAULTS.put(PULL_TO_NEXT_CHAT, true);
-        DEFAULTS.put(ID_IN_PROFILES, true);
+        DEFAULTS.put(ID_IN_PROFILES, false);
         DEFAULTS.put(STATUS_DOTS, true);
         DEFAULTS.put(ROLE_BADGES, true);
         DEFAULTS.put(INFO_ON_PHOTO, true);

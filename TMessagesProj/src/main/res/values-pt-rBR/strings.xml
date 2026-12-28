@@ -1473,6 +1473,11 @@
     <string name="KatSettingsChats">Chats</string>
     <string name="KatSettingsGroups">Grupos</string>
     <string name="KatSettingsInfo">Opções que só o Kat tem</string>
+    <string name="KatMention">Menção</string>
+    <string name="KatMentionHint">ID ou nome</string>
+    <string name="KatMentionHintGroup">ID ou buscar membro</string>
+    <string name="KatMentionUseId">Mencionar este ID</string>
+    <string name="KatCopyId">Copiar ID</string>
     <string name="KatCardDate">d \'de\' MMMM, yyyy</string>
     <string name="KatPolicies">Política de privacidade</string>
     <string name="KatPoliciesInfo">Quais dados o Kat Messenger e o @HeyKatAI usam, para quê e como apagá-los.</string>

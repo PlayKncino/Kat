@@ -1467,6 +1467,11 @@
     <string name="KatSettingsChats">الدردشات</string>
     <string name="KatSettingsGroups">المجموعات</string>
     <string name="KatSettingsInfo">خيارات لا توجد إلا في Kat</string>
+    <string name="KatMention">إشارة</string>
+    <string name="KatMentionHint">المعرّف أو الاسم</string>
+    <string name="KatMentionHintGroup">المعرّف أو ابحث عن عضو</string>
+    <string name="KatMentionUseId">الإشارة إلى هذا المعرّف</string>
+    <string name="KatCopyId">نسخ المعرّف</string>
     <string name="KatCardDate">d MMMM، yyyy</string>
     <string name="KatPolicies">سياسة الخصوصية</string>
     <string name="KatPoliciesInfo">ما البيانات التي يستخدمها Kat Messenger و@HeyKatAI، ولماذا، وكيف تحذفها.</string>

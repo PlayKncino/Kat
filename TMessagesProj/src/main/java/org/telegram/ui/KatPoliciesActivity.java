@@ -37,7 +37,7 @@ import java.nio.charset.StandardCharsets;
 public class KatPoliciesActivity extends BaseFragment {
 
     /** Raised when the policies change in a way that should be accepted again. */
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final String[] LANGS = {"es", "en", "ar", "pt", "ru", "zh"};
 
     private WebView webView;

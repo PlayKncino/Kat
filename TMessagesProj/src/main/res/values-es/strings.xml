@@ -17,6 +17,11 @@
     <string name="KatGroupBotPromoteButton">Hacer admin</string>
     <string name="KatGroupBotOpenAnyway">Abrir ajustes</string>
     <string name="KatSettingsInfo">Opciones propias de Kat</string>
+    <string name="KatMention">Mención</string>
+    <string name="KatMentionHint">ID o nombre</string>
+    <string name="KatMentionHintGroup">ID o buscar miembro</string>
+    <string name="KatMentionUseId">Mencionar esta ID</string>
+    <string name="KatCopyId">Copiar ID</string>
     <string name="KatCardDate">d \'de\' MMMM, yyyy</string>
     <string name="KatPolicies">Políticas de privacidad</string>
     <string name="KatPoliciesInfo">Qué datos usan Kat Messenger y @HeyKatAI, para qué y cómo borrarlos.</string>

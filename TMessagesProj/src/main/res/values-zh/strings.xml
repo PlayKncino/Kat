@@ -230,6 +230,11 @@
     <string name="KatSettingsChats">聊天</string>
     <string name="KatSettingsGroups">群组</string>
     <string name="KatSettingsInfo">Kat 独有的选项</string>
+    <string name="KatMention">提及</string>
+    <string name="KatMentionHint">ID 或名字</string>
+    <string name="KatMentionHintGroup">ID 或搜索成员</string>
+    <string name="KatMentionUseId">提及此 ID</string>
+    <string name="KatCopyId">复制 ID</string>
     <string name="KatCardDate">yyyy年M月d日</string>
     <string name="KatPolicies">隐私政策</string>
     <string name="KatPoliciesInfo">Kat Messenger 和 @HeyKatAI 使用哪些数据、用途以及如何删除。</string>

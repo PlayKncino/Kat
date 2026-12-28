@@ -131,6 +131,11 @@ android {
             minSdk 24
         }
         afat {
+            // the APK of GitHub is a separate app from the one of Google Play, so both can be installed
+            // (-PkatPlayId keeps Play's package, for the emulator, where the account is signed in)
+            if (!project.hasProperty('katPlayId')) {
+                applicationIdSuffix ".github"
+            }
             ndk {
                 // -PkatAbis=arm64-v8a packages a single architecture
                 abiFilters.addAll((project.findProperty('katAbis') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64').toString().split(',').toList())
@@ -177,6 +182,13 @@ android {
 
     lint {
         checkReleaseBuilds = false
+    }
+}
+
+// the account type of the phone's contacts and the package of its settings follow the app's package
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.resValues.put(variant.makeResValueKey("string", "kat_package"), variant.applicationId.map { new com.android.build.api.variant.ResValue(it, null) })
     }
 }
 

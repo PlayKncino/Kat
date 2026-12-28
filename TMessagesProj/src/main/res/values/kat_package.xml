@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the app's package; the app module puts the real one of each build (Google Play, GitHub, beta) -->
+    <string name="kat_package" translatable="false">app.kat.messenger</string>
+</resources>

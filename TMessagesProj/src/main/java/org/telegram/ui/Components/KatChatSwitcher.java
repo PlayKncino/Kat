@@ -91,8 +91,16 @@ public class KatChatSwitcher extends FrameLayout {
         }
     }
 
+    /**
+     * The system cancels the back gesture when the finger is let go back near the edge, which is where the column is:
+     * so a chat under the finger is opened anyway. Only near the edge itself, right of the column, nothing is chosen.
+     */
     public static void onBackCancelled() {
-        dismissCurrent();
+        final KatChatSwitcher s = current;
+        current = null;
+        if (s != null) {
+            s.release();
+        }
     }
 
     /** The back gesture ended. True when the finger was on a chat and it was opened: then there's no going back. */
@@ -374,8 +382,11 @@ public class KatChatSwitcher extends FrameLayout {
 
     // ---------- layout ----------
 
+    private static final int EDGE_GAP = 52;
+
     private float columnCenterX() {
-        return getWidth() - dp(16 + SIZE / 2f);
+        // (away from the edge: between it and the column the finger can go back to cancel)
+        return getWidth() - dp(EDGE_GAP + SIZE / 2f);
     }
 
     private float top() {
@@ -489,7 +500,7 @@ public class KatChatSwitcher extends FrameLayout {
 
     private void updateHover() {
         int next = -1;
-        if (SystemClock.elapsedRealtime() - shownAt >= ARM_DELAY && fingerX >= columnCenterX() - dp(SIZE + 24)) {
+        if (SystemClock.elapsedRealtime() - shownAt >= ARM_DELAY && fingerX >= columnCenterX() - dp(SIZE + 24) && fingerX <= columnCenterX() + dp(SIZE / 2f + 12)) {
             for (int i = 0; i < items.size(); i++) {
                 final View v = items.get(i);
                 final float y = v.getY();

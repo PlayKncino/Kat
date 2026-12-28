@@ -17,6 +17,8 @@
     <string name="KatGroupBotPromoteButton">Hacer admin</string>
     <string name="KatGroupBotOpenAnyway">Abrir ajustes</string>
     <string name="KatSettingsInfo">Opciones propias de Kat</string>
+    <string name="KatEdgeChatSwitch">Cambiar de chat desde el borde</string>
+    <string name="KatEdgeChatSwitchInfo">Dentro de un chat, desliza desde el borde derecho de la pantalla y deja el dedo: aparecen tus chats en columna. Sube o baja el dedo y suéltalo sobre uno para abrirlo. Si lo sueltas en otro lugar, el gesto hace lo de siempre.</string>
     <string name="KatMention">Mención</string>
     <string name="KatMentionHint">ID o nombre</string>
     <string name="KatMentionHintGroup">ID o buscar miembro</string>

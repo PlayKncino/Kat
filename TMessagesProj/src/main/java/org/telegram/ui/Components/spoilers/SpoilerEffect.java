@@ -98,6 +98,8 @@ public class SpoilerEffect extends Drawable {
 
     private boolean invalidateParent;
     private boolean suppressUpdates;
+    /** Kat: it moves even when the energy saving stops the spoilers (a small one, as one's own phone number). */
+    public boolean alwaysAnimate;
     private boolean isLowDevice;
 
     private ColorFilter colorFilter;
@@ -313,7 +315,7 @@ public class SpoilerEffect extends Drawable {
         shaderPaint.setColorFilter(colorFilter);
 
         canvas.drawRect(bounds, shaderPaint);
-        if (LiteMode.isEnabled(LiteMode.FLAG_CHAT_SPOILER)) {
+        if (LiteMode.isEnabled(LiteMode.FLAG_CHAT_SPOILER) || alwaysAnimate) {
             Choreographer60FpsContent.getInstance().postInvalidateDrawable(this);
             SpoilerEffectBitmapFactory.getInstance().checkUpdate();
         }

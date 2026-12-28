@@ -19,6 +19,8 @@ public class KatConfig {
     public static final String BOT_ON_TOP = "bot_on_top";
     public static final String BOT_BUTTON_IN_CHATS = "bot_button_in_chats";
     public static final String PULL_TO_NEXT_CHAT = "pull_to_next_chat";
+    /** Sliding in from the right edge inside a chat shows the chats in a column, to switch to one (KatChatSwitcher). */
+    public static final String EDGE_CHAT_SWITCH = "edge_chat_switch";
     public static final String ID_IN_PROFILES = "id_in_profiles";
     public static final String STATUS_DOTS = "status_dots";
     public static final String ROLE_BADGES = "role_badges";
@@ -79,6 +81,7 @@ public class KatConfig {
         DEFAULTS.put(BOT_ON_TOP, true);
         DEFAULTS.put(BOT_BUTTON_IN_CHATS, true);
         DEFAULTS.put(PULL_TO_NEXT_CHAT, true);
+        DEFAULTS.put(EDGE_CHAT_SWITCH, true);
         DEFAULTS.put(ID_IN_PROFILES, false);
         DEFAULTS.put(STATUS_DOTS, true);
         DEFAULTS.put(ROLE_BADGES, true);

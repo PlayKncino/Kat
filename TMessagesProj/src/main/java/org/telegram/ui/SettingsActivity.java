@@ -536,12 +536,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         avatarView.setForUserOrChat(user, avatarDrawable);
         titleView.setText(UserObject.getUserName(user));
         final StringBuilder sb = new StringBuilder();
-        if (user != null) {
-            sb.append(user.bot ? getString(R.string.Bot) : PhoneFormat.getInstance().format("+" + user.phone));   // Kat: bots have none
+        // Kat: only the username, without the phone number, so that it doesn't leak in a screenshot (bots have none)
+        if (user != null && user.bot) {
+            sb.append(getString(R.string.Bot));
         }
         final String username = UserObject.getPublicUsername(user);
         if (username != null) {
-            sb.append(" • @").append(username);
+            if (sb.length() > 0) sb.append(" • ");
+            sb.append("@").append(username);
         }
         subtitleView.setText(sb);
 
@@ -764,7 +766,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         } else if (suggestions.contains("VALIDATE_PHONE_NUMBER") && getUserConfig().getCurrentUser() != null) {
             items.add(SuggestionCell.Factory.of(
-                formatString(R.string.CheckPhoneNumber, PhoneFormat.getInstance().format("+" + getUserConfig().getCurrentUser().phone)),
+                // Kat: the number under a spoiler (a tap shows it)
+                org.telegram.ui.Components.KatSpoiler.of(formatString(R.string.CheckPhoneNumber, PhoneFormat.getInstance().format("+" + getUserConfig().getCurrentUser().phone)),
+                    PhoneFormat.getInstance().format("+" + getUserConfig().getCurrentUser().phone)),
                 replaceSingleTag(getString(R.string.CheckPhoneNumberInfo), () -> {
                     Browser.openUrl(getContext(), getString(R.string.CheckPhoneNumberLearnMoreUrl));
                 }),
@@ -1323,7 +1327,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             textLayout = new LinearLayout(context);
             textLayout.setOrientation(VERTICAL);
 
-            titleView = new TextView(context);
+            // Kat: it can hide the phone number under a spoiler (Account)
+            final org.telegram.ui.Components.spoilers.SpoilersTextView spoilers = new org.telegram.ui.Components.spoilers.SpoilersTextView(context, false);
+            spoilers.katAlwaysAnimate = true;
+            titleView = spoilers;
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
 
@@ -1513,7 +1520,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     public static class SuggestionCell extends LinearLayout implements Theme.Colorable {
 
         private final Theme.ResourcesProvider resourcesProvider;
-        private LinkSpanDrawable.LinksTextView titleView;
+        private org.telegram.ui.Components.spoilers.SpoilersTextView titleView;   // Kat: it can hide the phone number
         private LinkSpanDrawable.LinksTextView textView;
         private ButtonWithCounterView no, yes;
 
@@ -1523,7 +1530,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             setOrientation(VERTICAL);
 
-            titleView = TextHelper.makeLinkTextView(context, 15, Theme.key_windowBackgroundWhiteBlackText, true, resourcesProvider);
+            titleView = new org.telegram.ui.Components.spoilers.SpoilersTextView(context, resourcesProvider);
+            titleView.katAlwaysAnimate = true;
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            titleView.setTypeface(AndroidUtilities.bold());
+            titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             titleView.setGravity(Gravity.CENTER);
             addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 32, 20, 32, 0));
 

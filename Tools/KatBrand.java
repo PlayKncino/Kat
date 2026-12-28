@@ -27,6 +27,7 @@ public class KatBrand {
     static final int FLAT_LINE = 0x2B8CFF, FLAT_FACE = 0x1A4CC9, PUPIL = 0x1746C4;
     static final float MID = 0.55f;
     static final double FULL = 0.74;  // width of the logo in a round icon
+    static final double GITHUB = 0.84; // the same in the GitHub app's icon
 
     // launcher icon variant -> gradient (bottom, top)
     static final Map<String, Color[]> BG = Map.of(
@@ -417,6 +418,22 @@ public class KatBrand {
         if (!Files.isDirectory(RES)) throw new IllegalStateException("Run from the repository root");
 
         load();
+
+        // java Tools/KatBrand.java github: the GitHub app's launcher icon, the same one with a bigger logo, so it can be told apart from Google Play's
+        if (args.length > 0 && args[0].equals("github")) {
+            Path out = Paths.get("TMessagesProj_App/src/github/res");
+            for (String dpi : new String[]{"mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"}) {
+                Files.createDirectories(out.resolve("mipmap-" + dpi));
+                for (String n : new String[]{"ic_launcher", "ic_launcher_round", "icon_foreground", "icon_foreground_round"}) {
+                    Files.copy(RES.resolve("mipmap-" + dpi + "/" + n + ".png"), out.resolve("mipmap-" + dpi + "/" + n + ".png"), StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+            for (String suffix : new String[]{"", "_round"}) {
+                replace(out, "ic_launcher" + suffix, s -> full(s[0], s[0] * GITHUB, disc(s[0])));
+                replace(out, "icon_foreground" + suffix, s -> full(s[0], s[0] * GITHUB * 72 / 108, null));
+            }
+            return;
+        }
 
         // Default launcher icon. Adaptive icons show the central 72 of 108dp, so the gradient is drawn for those.
         Rectangle2D shown = new Rectangle2D.Double(18, 18, 72, 72);

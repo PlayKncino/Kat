@@ -487,6 +487,8 @@
     <string name="KatSettingsChats">Чаты</string>
     <string name="KatSettingsGroups">Группы</string>
     <string name="KatSettingsInfo">Опции, которые есть только в Kat</string>
+    <string name="KatEdgeChatSwitch">Смена чата с края экрана</string>
+    <string name="KatEdgeChatSwitchInfo">В чате проведите от правого края экрана и задержите палец: ваши чаты появятся столбиком. Двигайте палец вверх или вниз и отпустите на нужном, чтобы открыть его. Если отпустить в другом месте, жест сработает как обычно.</string>
     <string name="KatMention">Упоминание</string>
     <string name="KatMentionHint">ID или имя</string>
     <string name="KatMentionHintGroup">ID или поиск участника</string>

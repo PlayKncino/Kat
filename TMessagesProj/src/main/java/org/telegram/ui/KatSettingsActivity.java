@@ -42,6 +42,7 @@ public class KatSettingsActivity extends UniversalFragment {
     private static final int ID_BOT = 2;
     private static final int ID_BOT_BUTTON = 3;
     private static final int ID_NEXT_CHAT = 4;
+    private static final int ID_EDGE_SWITCH = 63;
     private static final int ID_PROFILE_ID = 5;
     private static final int ID_STATUS_DOTS = 6;
     private static final int ID_BACKUP_SAVED = 7;
@@ -141,6 +142,8 @@ public class KatSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.KatSettingsChats)));
         items.add(UItem.asCheck(ID_NEXT_CHAT, getString(R.string.KatPullToNextChat)).setChecked(KatConfig.isPullToNextChat()));
         items.add(UItem.asShadow(getString(R.string.KatPullToNextChatInfo)));
+        items.add(UItem.asCheck(ID_EDGE_SWITCH, getString(R.string.KatEdgeChatSwitch)).setChecked(KatConfig.get(KatConfig.EDGE_CHAT_SWITCH)));
+        items.add(UItem.asShadow(getString(R.string.KatEdgeChatSwitchInfo)));
         items.add(UItem.asCheck(ID_KEEP_PLACE, getString(R.string.KatKeepPlaceOnReply)).setChecked(KatConfig.get(KatConfig.KEEP_PLACE_ON_REPLY)));
         items.add(UItem.asShadow(getString(R.string.KatKeepPlaceOnReplyInfo)));
         items.add(UItem.asHeader(getString(R.string.KatSwipeActions)));
@@ -266,6 +269,9 @@ public class KatSettingsActivity extends UniversalFragment {
                 break;
             case ID_BOT_BUTTON:
                 KatConfig.setBotButtonInChats(!KatConfig.isBotButtonInChats()); // the chats read it when shown again
+                break;
+            case ID_EDGE_SWITCH:
+                KatConfig.set(KatConfig.EDGE_CHAT_SWITCH, !KatConfig.get(KatConfig.EDGE_CHAT_SWITCH));
                 break;
             case ID_NEXT_CHAT:
                 KatConfig.setPullToNextChat(!KatConfig.isPullToNextChat());

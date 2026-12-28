@@ -238,6 +238,7 @@ public class KatSettingsBackup {
             case KatConfig.BOT_ON_TOP: return R.string.KatBotOnTop;
             case KatConfig.BOT_BUTTON_IN_CHATS: return R.string.KatBotButton;
             case KatConfig.PULL_TO_NEXT_CHAT: return R.string.KatPullToNextChat;
+            case KatConfig.EDGE_CHAT_SWITCH: return R.string.KatEdgeChatSwitch;
             case KatConfig.ID_IN_PROFILES: return R.string.KatIdInProfiles;
             case KatConfig.STATUS_DOTS: return R.string.KatStatusDots;
             case KatConfig.ROLE_BADGES: return R.string.KatRoleBadges;

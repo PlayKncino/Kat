@@ -8042,6 +8042,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         presentFragment(fragment);
     }
 
+    /** Kat: one's own phone number was shown (tapping its spoiler); until then it is hidden. */
+    private boolean katPhoneShown;
+
     private boolean processOnClickOrPress(final int position, final View view, final float x, final float y) {
         if (position == usernameRow || position == setUsernameRow) {
             final String username;
@@ -8158,6 +8161,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         } else if (position == noteRow) {
 
         } else if (position == phoneRow || position == numberRow) {
+            // Kat: one's own number is under a spoiler: the first tap only shows it
+            if (!katPhoneShown && view instanceof TextDetailCell && (position == numberRow || UserObject.isUserSelf(getMessagesController().getUser(userId)))) {
+                katPhoneShown = true;
+                ((TextDetailCell) view).textView.reveal();
+                return true;
+            }
             if (editRow(view, position)) return true;
 
             final TLRPC.User user = getMessagesController().getUser(userId);
@@ -14546,7 +14555,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             phoneNumber = null;
                         }
                         isFragmentPhoneNumber = phoneNumber != null && phoneNumber.matches("888\\d{8}");
-                        detailCell.setTextAndValue(text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), false);
+                        // Kat: one's own number under a spoiler (a tap shows it), so that it doesn't leak in a screenshot
+                        detailCell.textView.katAlwaysAnimate = true;
+                        detailCell.setTextAndValue(phoneNumber != null && UserObject.isUserSelf(user) && !katPhoneShown ? org.telegram.ui.Components.KatSpoiler.of(text) : text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), false);
                     } else if (position == noteRow) {
                         final TLRPC.UserFull userInfo = getMessagesController().getUserFull(userId);
                         if (userInfo == null) return;
@@ -14637,7 +14648,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         } else {
                             value = LocaleController.getString(R.string.NumberUnknown);
                         }
-                        detailCell.setTextAndValue(value, LocaleController.getString(R.string.TapToChangePhone), true);
+                        detailCell.textView.katAlwaysAnimate = true;
+                        detailCell.setTextAndValue(user != null && !TextUtils.isEmpty(user.phone) && !katPhoneShown ? org.telegram.ui.Components.KatSpoiler.of(value) : value, LocaleController.getString(R.string.TapToChangePhone), true);   // Kat: under a spoiler
                         detailCell.setContentDescriptionValueFirst(false);
                     } else if (position == setUsernameRow) {
                         TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();

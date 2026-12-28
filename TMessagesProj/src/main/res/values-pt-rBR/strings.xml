@@ -1473,6 +1473,8 @@
     <string name="KatSettingsChats">Chats</string>
     <string name="KatSettingsGroups">Grupos</string>
     <string name="KatSettingsInfo">Opções que só o Kat tem</string>
+    <string name="KatEdgeChatSwitch">Trocar de chat pela borda</string>
+    <string name="KatEdgeChatSwitchInfo">Dentro de um chat, deslize a partir da borda direita da tela e segure: seus chats aparecem em coluna. Mova o dedo para cima ou para baixo e solte sobre um para abri-lo. Se soltar em outro lugar, o gesto funciona como sempre.</string>
     <string name="KatMention">Menção</string>
     <string name="KatMentionHint">ID ou nome</string>
     <string name="KatMentionHintGroup">ID ou buscar membro</string>

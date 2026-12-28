@@ -293,6 +293,8 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     private static final int BUTTON_LOCATION = 5;
     private static final int BUTTON_AI = 6;
     private static final int INFO_PHONE = 7;
+    /** Kat: the phone number was shown; until then it is under a spoiler. */
+    private boolean katPhoneShown;
     private static final int INFO_USERNAME = 8;
     private static final int INFO_BIRTHDAY = 9;
     private static final int BUTTON_ADD_ACCOUNT = 10;
@@ -357,7 +359,9 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         items.add(UItem.asHeader(getString(R.string.EditAccountInfoHeader)));
         if (user != null) {
             numberRow = items.size();
-            items.add(SettingsActivity.SettingCell.Factory.of(INFO_PHONE, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_calls, PhoneFormat.getInstance().format("+" + user.phone), getString(R.string.TapToChangePhone)));
+            items.add(SettingsActivity.SettingCell.Factory.of(INFO_PHONE, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_calls,
+                katPhoneShown ? PhoneFormat.getInstance().format("+" + user.phone) : org.telegram.ui.Components.KatSpoiler.of(PhoneFormat.getInstance().format("+" + user.phone)),   // Kat: under a spoiler
+                getString(R.string.TapToChangePhone)));
         }
         usernameRow = items.size();
         if (UserObject.getPublicUsername(user) != null) {
@@ -545,6 +549,10 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             presentFragment(new OpeningHoursActivity());
         } else if (item.id == BUTTON_AI) {
             presentFragment(new ChatbotsActivity());
+        } else if (item.id == INFO_PHONE && !katPhoneShown) {
+            // Kat: the first tap only shows the number
+            katPhoneShown = true;
+            listView.adapter.update(true);
         } else if (item.id == INFO_PHONE) {
             presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANGE_PHONE_NUMBER));
         } else if (item.id == INFO_USERNAME) {

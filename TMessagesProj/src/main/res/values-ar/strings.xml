@@ -1467,6 +1467,8 @@
     <string name="KatSettingsChats">الدردشات</string>
     <string name="KatSettingsGroups">المجموعات</string>
     <string name="KatSettingsInfo">خيارات لا توجد إلا في Kat</string>
+    <string name="KatEdgeChatSwitch">التبديل بين الدردشات من الحافة</string>
+    <string name="KatEdgeChatSwitchInfo">داخل الدردشة، اسحب من الحافة اليمنى للشاشة وأبقِ إصبعك: تظهر دردشاتك في عمود. حرّك إصبعك لأعلى أو لأسفل وارفعه فوق إحداها لفتحها. إذا رفعته في مكان آخر، يعمل الإيماء كالمعتاد.</string>
     <string name="KatMention">إشارة</string>
     <string name="KatMentionHint">المعرّف أو الاسم</string>
     <string name="KatMentionHintGroup">المعرّف أو ابحث عن عضو</string>

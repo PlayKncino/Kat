@@ -230,6 +230,8 @@
     <string name="KatSettingsChats">聊天</string>
     <string name="KatSettingsGroups">群组</string>
     <string name="KatSettingsInfo">Kat 独有的选项</string>
+    <string name="KatEdgeChatSwitch">从边缘切换聊天</string>
+    <string name="KatEdgeChatSwitchInfo">在聊天中，从屏幕右边缘向内滑动并按住：你的聊天会以一列显示。上下移动手指，在某个聊天上松开即可打开。在其他位置松开，手势照常生效。</string>
     <string name="KatMention">提及</string>
     <string name="KatMentionHint">ID 或名字</string>
     <string name="KatMentionHintGroup">ID 或搜索成员</string>

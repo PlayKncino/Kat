@@ -751,6 +751,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             locked = false;
                         }
 
+                        // Kat: the finger was lifted on a chat of the column of the right edge: that chat opens instead
+                        if (org.telegram.ui.Components.KatChatSwitcher.onBackInvoked()) {
+                            if (actionBarLayout != null) {
+                                actionBarLayout.onBackCancelled();
+                            }
+                            return;
+                        }
+
                         if (AndroidUtilities.isTablet()) {
                             onBackPressed();
                             return;
@@ -769,6 +777,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         started = true;
                         invoked = false;
                         predictiveBackStarted = false;
+                        org.telegram.ui.Components.KatChatSwitcher.onBackStarted(LaunchActivity.this, backEvent.getTouchX(), backEvent.getTouchY(), backEvent.getSwipeEdge() == BackEvent.EDGE_RIGHT);
                     }
 
                     private void onBackStartedInternal(BackEvent backEvent) {
@@ -790,6 +799,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     @Override
                     public void onBackProgressed(@NonNull BackEvent backEvent) {
                         if (started && invoked) return;
+                        org.telegram.ui.Components.KatChatSwitcher.onBackProgressed(backEvent.getTouchX(), backEvent.getTouchY());
 
                         final float progress = backEvent.getProgress();
                         if (!predictiveBackStarted && progress > LAZY_START) {
@@ -809,6 +819,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     public void onBackCancelled() {
                         started = false;
                         invoked = false;
+                        org.telegram.ui.Components.KatChatSwitcher.onBackCancelled();
                         if (locked) {
                             locker.unlock();
                             locked = false;
@@ -9559,6 +9570,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         protected void dispatchDraw(@NonNull Canvas canvas) {
             super.dispatchDraw(canvas);
             drawRippleAbove(canvas, this);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            // Kat: the column of chats of the right edge, where there's no back gesture to show it
+            if (org.telegram.ui.Components.KatChatSwitcher.dispatchEdgeTouch(LaunchActivity.this, this, ev)) {
+                return true;
+            }
+            return super.dispatchTouchEvent(ev);
         }
 
         @Override

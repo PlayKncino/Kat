@@ -49,6 +49,8 @@ public class SpoilersTextView extends TextView implements TextSelectionHelper.Si
     private int revealGeneration;
     private Path path = new Path();
     public boolean allowClickSpoilers = true;
+    /** Kat: its spoilers always move (see SpoilerEffect.alwaysAnimate). */
+    public boolean katAlwaysAnimate;
 
     public int cacheType = AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
     private AnimatedEmojiSpan.EmojiGroupedSpans animatedEmoji;
@@ -371,6 +373,9 @@ public class SpoilersTextView extends TextView implements TextSelectionHelper.Si
         Layout layout = getLayout();
         if (layout != null && getText() instanceof Spanned) {
             SpoilerEffect.addSpoilers(this, spoilersPool, spoilers);
+            for (SpoilerEffect e : spoilers) {
+                e.alwaysAnimate = katAlwaysAnimate;
+            }
         }
         invalidate();
     }

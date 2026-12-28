@@ -17,6 +17,8 @@
     <string name="KatGroupBotPromoteButton">Make admin</string>
     <string name="KatGroupBotOpenAnyway">Open settings</string>
     <string name="KatSettingsInfo">Options that only Kat has</string>
+    <string name="KatEdgeChatSwitch">Switch chats from the edge</string>
+    <string name="KatEdgeChatSwitchInfo">Inside a chat, swipe in from the right edge of the screen and hold: your chats appear in a column. Move your finger up or down and lift it on one to open it. Lift it anywhere else and the gesture works as usual.</string>
     <string name="KatMention">Mention</string>
     <string name="KatMentionHint">ID or name</string>
     <string name="KatMentionHintGroup">ID or search a member</string>

@@ -47,6 +47,10 @@ public class KatConfig {
     public static final int STICKER_SIZE_MIN = 20, STICKER_SIZE_MAX = 200, STICKER_SIZE_STEP = 5;
 
     /** How much a sent video may keep of its quality: as Telegram (0), twice as much (1), or as the original (2). */
+    /** Text in images (KatOcr): the least sureness, in percent, of what is taken as text. */
+    public static final String OCR_CONFIDENCE = "ocr_confidence";
+    public static final int OCR_CONFIDENCE_MIN = 0, OCR_CONFIDENCE_MAX = 90, OCR_CONFIDENCE_STEP = 10;
+
     public static final String VIDEO_QUALITY = "video_quality";
     public static final int VIDEO_NORMAL = 0, VIDEO_HIGH = 1, VIDEO_MAX = 2;
 
@@ -70,6 +74,7 @@ public class KatConfig {
         INTS.put(CHAT_TAP, new int[]{CHAT_TAP_INLINE, CHAT_TAP_INLINE, CHAT_TAP_SETTINGS});
         INTS.put(VIDEO_QUALITY, new int[]{VIDEO_NORMAL, VIDEO_NORMAL, VIDEO_MAX});
         INTS.put(STICKER_SIZE, new int[]{100, STICKER_SIZE_MIN, STICKER_SIZE_MAX});
+        INTS.put(OCR_CONFIDENCE, new int[]{40, OCR_CONFIDENCE_MIN, OCR_CONFIDENCE_MAX});
         INTS.put(SWIPE_UP, new int[]{SWIPE_FORWARD, SWIPE_NONE, SWIPE_EDIT});
         INTS.put(SWIPE_DOWN, new int[]{SWIPE_COPY, SWIPE_NONE, SWIPE_EDIT});
     }

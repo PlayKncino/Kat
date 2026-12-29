@@ -578,8 +578,8 @@
     <string name="KatStickerPackOpen">Открыть</string>
     <string name="KatStickerSaved">Сохранено в **Загрузки**</string>
     <string name="KatChatLock">Заблокированные чаты</string>
-    <string name="KatChatLockInfo">Блокируйте чаты кодом, как код-пароль приложения, но только выбранные чаты. Чтобы заблокировать чат, откройте его и нажмите ⋮ &gt; Заблокировать чат.</string>
-    <string name="KatChatLockHint">Заблокированные чаты (%1$d) открываются только с этим кодом. Чтобы заблокировать или разблокировать чат, откройте его и нажмите ⋮.</string>
+    <string name="KatChatLockInfo">Блокируйте чаты кодом, как код-пароль приложения, но только выбранные чаты. Чтобы заблокировать чат, откройте его и нажмите ⋮ &gt; Заблокировать чат или удерживайте его в списке чатов и нажмите ⋮.</string>
+    <string name="KatChatLockHint">Заблокированные чаты (%1$d) открываются только с этим кодом. Чтобы заблокировать или разблокировать чат, откройте его и нажмите ⋮ или удерживайте его в списке чатов.</string>
     <string name="KatChatLockAutoInfo">После этого времени вне заблокированных чатов (или приложения) код будет запрошен снова.</string>
     <string name="KatChatLockAtOnce">При выходе из чата</string>
     <string name="KatChatLockDisableInfo">Удалить код? Все заблокированные чаты будут разблокированы.</string>
@@ -593,4 +593,25 @@
     <string name="KatChatLockLockedChat">Заблокированный чат</string>
     <string name="KatChatLockCreatePin">Введите 4 цифры, которыми будете открывать заблокированные чаты.</string>
     <string name="KatChatLockCreatePassword">Введите пароль, которым будете открывать заблокированные чаты.</string>
+    <string name="KatOcrFailed">Не удалось прочитать текст. Попробуйте ещё раз чуть позже.</string>
+    <string name="KatOcrMenu">Копировать текст с изображения</string>
+    <string name="KatOcrConfidence">Текст на изображениях: уверенность</string>
+    <string name="KatOcrConfidenceInfo">Насколько Kat должен быть уверен, чтобы считать что-то на изображении (или в видео на паузе) текстом. Выше — меньше ошибок, например логотипа, прочитанного как буквы. Ниже — отмечает больше, даже размытый или необычный текст.</string>
+    <string name="KatOcrNone">На изображении не найден текст.</string>
+    <string name="KatChatLockHiddenAlso">Скрытые чаты находятся в ⋮ &gt; Скрытые чаты.</string>
+    <string name="KatChatShown">Чат снова в списке чатов.</string>
+    <string name="KatChatHidden">Чат скрыт: он в ⋮ &gt; Скрытые чаты.</string>
+    <string name="KatChatUnhide">Показать в чатах</string>
+    <string name="KatChatHide">Скрыть чат</string>
+    <string name="KatHiddenChatsEmpty">Скрытых чатов нет.\nЧтобы скрыть чат, заблокируйте его и отметьте «Скрыть из списка чатов».</string>
+    <string name="KatHiddenChatsEnterInfo">Введите код, чтобы увидеть скрытые чаты.</string>
+    <string name="KatHiddenChats">Скрытые чаты</string>
+    <string name="KatChatLockUnlockedMany">Разблокировано чатов: %1$d.</string>
+    <string name="KatChatLockLockedMany">Заблокировано чатов: %1$d. Для открытия нужен код.</string>
+    <string name="KatChatLockUnlockInfo">Введите код, чтобы снять блокировку.</string>
+    <string name="KatChatLockLockBtn">Заблокировать</string>
+    <string name="KatChatLockHideOption">Скрыть из списка чатов</string>
+    <string name="KatChatLockLockMany">Заблокировать чаты: %1$d</string>
+    <string name="KatChatLockAskTextMany">Они будут открываться только с кодом заблокированных чатов.</string>
+    <string name="KatChatLockAskText">Он будет открываться только с кодом заблокированных чатов.</string>
 </resources>

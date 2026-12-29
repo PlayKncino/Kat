@@ -250,6 +250,7 @@ public class KatSettingsBackup {
             case KatConfig.ROUND_CAMERA: return R.string.KatRoundCamera;
             case KatConfig.DOWNLOAD_BOOST: return R.string.KatDownloadBoost;
             case KatConfig.STICKER_SIZE: return R.string.KatStickerSize;
+            case KatConfig.OCR_CONFIDENCE: return R.string.KatOcrConfidence;
         }
         return 0;
     }
@@ -334,6 +335,7 @@ public class KatSettingsBackup {
             case KatConfig.DOWNLOAD_BOOST:
                 return getString(value == KatConfig.BOOST_EXTREME ? R.string.KatBoostExtreme : value == KatConfig.BOOST_ON ? R.string.KatOn : R.string.KatOff);
             case KatConfig.STICKER_SIZE:
+            case KatConfig.OCR_CONFIDENCE:
                 return value + "%";
         }
         return String.valueOf(value);

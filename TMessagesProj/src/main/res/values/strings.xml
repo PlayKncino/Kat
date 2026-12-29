@@ -12491,8 +12491,8 @@
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
     <string name="KatChatLock">Locked chats</string>
-    <string name="KatChatLockInfo">Lock chats with a code, like the app\'s passcode lock, but only the chats you choose. To lock a chat, open it and tap ⋮ &gt; Lock chat.</string>
-    <string name="KatChatLockHint">Locked chats (%1$d) only open with this code. To lock or unlock a chat, open it and tap ⋮.</string>
+    <string name="KatChatLockInfo">Lock chats with a code, like the app passcode, but only the chats you choose. To lock a chat, open it and tap ⋮ &gt; Lock chat, or hold it in Chats and tap ⋮.</string>
+    <string name="KatChatLockHint">Locked chats (%1$d) only open with this code. To lock or unlock a chat, open it and tap ⋮, or hold it in Chats.</string>
     <string name="KatChatLockAutoInfo">After this time away from the locked chats (or from the app), the code is asked for again.</string>
     <string name="KatChatLockAtOnce">When leaving the chat</string>
     <string name="KatChatLockDisableInfo">Remove the code? All locked chats will be unlocked.</string>
@@ -12506,4 +12506,25 @@
     <string name="KatChatLockLockedChat">Locked chat</string>
     <string name="KatChatLockCreatePin">Enter the 4 digits you will use to open the locked chats.</string>
     <string name="KatChatLockCreatePassword">Enter the password you will use to open the locked chats.</string>
+    <string name="KatOcrFailed">The text could not be read. Try again in a moment.</string>
+    <string name="KatOcrMenu">Copy text from image</string>
+    <string name="KatOcrConfidence">Text in images: sureness</string>
+    <string name="KatOcrConfidenceInfo">How sure Kat must be to take something in an image (or a paused video) as text. Higher: fewer mistakes, such as a logo read as letters. Lower: it marks more, even faint or odd text.</string>
+    <string name="KatOcrNone">No text found in the image.</string>
+    <string name="KatChatLockHiddenAlso">Hidden chats are in ⋮ &gt; Hidden chats.</string>
+    <string name="KatChatShown">The chat is back in the chat list.</string>
+    <string name="KatChatHidden">Chat hidden: it is in ⋮ &gt; Hidden chats.</string>
+    <string name="KatChatUnhide">Show in Chats</string>
+    <string name="KatChatHide">Hide chat</string>
+    <string name="KatHiddenChatsEmpty">No hidden chats.\nTo hide one, lock it and check «Hide from the chat list».</string>
+    <string name="KatHiddenChatsEnterInfo">Enter the code to see the hidden chats.</string>
+    <string name="KatHiddenChats">Hidden chats</string>
+    <string name="KatChatLockUnlockedMany">%1$d chats are no longer locked.</string>
+    <string name="KatChatLockLockedMany">%1$d chats locked: they will ask for the code.</string>
+    <string name="KatChatLockUnlockInfo">Enter the code to remove the lock.</string>
+    <string name="KatChatLockLockBtn">Lock</string>
+    <string name="KatChatLockHideOption">Hide from the chat list</string>
+    <string name="KatChatLockLockMany">Lock %1$d chats</string>
+    <string name="KatChatLockAskTextMany">They will only open with the locked chats code.</string>
+    <string name="KatChatLockAskText">It will only open with the locked chats code.</string>
 </resources>

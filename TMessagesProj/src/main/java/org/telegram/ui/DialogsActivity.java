@@ -640,6 +640,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuSubItem readItem;
     @Nullable
     private ActionBarMenuSubItem blockItem;
+    private ActionBarMenuSubItem katLockItem;
 
     private float additionalFloatingTranslation;
     private float floatingButtonPanOffset;
@@ -761,6 +762,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private final static int add_to_folder = 109;
     private final static int remove_from_folder = 110;
     private final static int community_ungroup = 111;
+    private final static int kat_lock = 112;   // Kat: lock (or remove the lock of) the selected chats — KatChatLock
 
     private final static int ARCHIVE_ITEM_STATE_PINNED = 0;
     private final static int ARCHIVE_ITEM_STATE_SHOWED = 1;
@@ -3997,6 +3999,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         undoView.showWithAction(did, UndoView.ACTION_REMOVED_FROM_FOLDER, neverShow.size(), filter, null, null);
                     }
                     hideActionMode(false);
+                } else if (id == kat_lock) {
+                    katLockSelected();
                 } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2) {
                     performSelectedDialogsAction(selectedDialogs, id, true, false);
                 }
@@ -6760,6 +6764,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         readItem = otherItem.addSubItem(read, R.drawable.msg_markread, LocaleController.getString(R.string.MarkAsRead));
         clearItem = otherItem.addSubItem(clear, R.drawable.msg_clear, LocaleController.getString(R.string.ClearHistory));
         blockItem = otherItem.addSubItem(block, R.drawable.msg_block, LocaleController.getString(R.string.BlockUser));
+        katLockItem = otherItem.addSubItem(kat_lock, R.drawable.msg_permissions, LocaleController.getString(R.string.KatChatLockLock));
 
         muteItem.setOnLongClickListener(e -> {
             performSelectedDialogsAction(selectedDialogs, mute, true, true);
@@ -9421,6 +9426,37 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return dialog.pinned;
     }
 
+    /** Kat: whether every selected chat is locked (KatChatLock). */
+    private boolean katAllSelectedLocked() {
+        if (selectedDialogs.isEmpty()) return false;
+        for (long id : selectedDialogs) {
+            if (!org.telegram.messenger.KatChatLock.isLocked(currentAccount, id)) return false;
+        }
+        return true;
+    }
+
+    /** Kat: ⋮ > Lock chat (or Remove the lock) on the selected chats. */
+    private void katLockSelected() {
+        final ArrayList<Long> ids = new ArrayList<>();
+        for (long id : selectedDialogs) {
+            if (!DialogObject.isFolderDialogId(id)) ids.add(id);
+        }
+        if (ids.isEmpty()) return;
+        final boolean unlock = katAllSelectedLocked();
+        final long[] arr = new long[ids.size()];
+        for (int i = 0; i < arr.length; i++) arr[i] = ids.get(i);
+        hideActionMode(true);
+        final int n = arr.length;
+        final Runnable done = () -> BulletinFactory.of(this).createSimpleBulletin(R.raw.passcode_lock_close, n == 1
+            ? LocaleController.getString(unlock ? R.string.KatChatLockUnlocked : R.string.KatChatLockLocked)
+            : LocaleController.formatString(unlock ? R.string.KatChatLockUnlockedMany : R.string.KatChatLockLockedMany, n)).show();
+        if (unlock) {
+            org.telegram.messenger.KatChatLock.askUnlock(this, currentAccount, arr, done);
+        } else {
+            org.telegram.messenger.KatChatLock.askLock(this, currentAccount, arr, done);
+        }
+    }
+
     private void performSelectedDialogsAction(ArrayList<Long> selectedDialogs, int action, boolean alert, boolean longPress) {
         performSelectedDialogsAction(selectedDialogs, action, alert, longPress, null);
     }
@@ -10206,6 +10242,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     pin2Item.setVisibility(View.GONE);
                 }
             }
+        }
+        if (katLockItem != null) {
+            // Kat: all of them locked: removing the lock; else locking them
+            katLockItem.setText(LocaleController.getString(katAllSelectedLocked() ? R.string.KatChatLockUnlockChat : R.string.KatChatLockLock));
         }
         if (blockItem != null) {
             if (cantBlockCount != 0) {
@@ -11296,6 +11336,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (frozen && frozenDialogsList != null) {
             return frozenDialogsList;
         }
+        // Kat: the hidden chats (KatChatLock) are only in ⋮ > Hidden chats
+        return org.telegram.messenger.KatChatLock.withoutHidden(currentAccount, katDialogsArray(currentAccount, dialogsType, folderId));
+    }
+
+    private ArrayList<TLRPC.Dialog> katDialogsArray(int currentAccount, int dialogsType, int folderId) {
         MessagesController messagesController = AccountInstance.getInstance(currentAccount).getMessagesController();
         if (dialogsType == DIALOGS_TYPE_DEFAULT) {
             if (folderId == 0 && isAllChatsUnreadOnlyList()) {
@@ -13771,6 +13816,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
             presentFragment(new ChatActivity(args));
         });
+        // Kat: the hidden chats (KatChatLock), after the code
+        if (org.telegram.messenger.KatChatLock.hasPasscode()) {
+            io.add(R.drawable.msg_permissions, getString(R.string.KatHiddenChats), () -> org.telegram.messenger.KatChatLock.openHidden(this));
+        }
         if (ApplicationLoader.applicationLoaderInstance != null) {
             ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
         }

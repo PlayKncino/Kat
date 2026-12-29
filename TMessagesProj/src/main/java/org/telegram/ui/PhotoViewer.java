@@ -2152,6 +2152,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private final static int gallery_menu_chromecast = 24;
     private final static int gallery_menu_create_sticker = 25;
     private final static int gallery_menu_live_captions = 126;
+    private final static int gallery_menu_kat_ocr = 127;   // Kat: copy the text of the image (KatOcr)
+    private final static int gallery_menu_kat_ocr_video = 128;   // Kat: the text of a video's frame, from its own button
+    private ActionBarMenuItem katOcrVideoItem;
 
     // Live captions of the video being watched (VideoPlayerCaptions): their item in the player's menu, as in calls
     private org.telegram.ui.Components.VideoPlayerCaptions playerCaptions;
@@ -5238,6 +5241,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         ads.stop();
                         ads = null;
                     }
+                } else if (id == gallery_menu_kat_ocr) {
+                    katOcr(-1, -1);
+                } else if (id == gallery_menu_kat_ocr_video) {
+                    katOcrVideo();
                 } else if (id == gallery_menu_create_sticker) {
                     if (parentFragment == null || placeProvider == null) return;
                     if (currentMessageObject == null || currentMessageObject.messageOwner == null) return;
@@ -5875,6 +5882,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         sendItem = menu.addItem(gallery_menu_send, R.drawable.msg_header_share);
         sendItem.setContentDescription(getString(R.string.Forward));
 
+        // Kat: the text of the video (KatOcr) — its own button, as holding a video fast-forwards it
+        katOcrVideoItem = menu.addItem(gallery_menu_kat_ocr_video, R.drawable.msg_photo_text_framed);
+        katOcrVideoItem.setContentDescription(getString(R.string.KatOcrMenu));
+        katOcrVideoItem.setVisibility(View.GONE);
         videoItem = menu.addItem(gallery_menu_quality, videoItemIcon = new ChooseQualityLayout.QualityIcon(activityContext, R.drawable.video_settings, new DarkThemeResourceProvider()));
         videoItemIcon.setCallback(videoItem.getIconView());
         videoItem.getPopupLayout().setSwipeBackForegroundColor(0xff222222);
@@ -5941,6 +5952,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (currentMessageObject != null && currentMessageObject.isSponsored()) {
                 openAdsMenu();
             } else if (actionBar.actionBarMenuOnItemClick.canOpenMenu()) {
+                katOcrRemove();
+                menuItem.setSubItemShown(gallery_menu_kat_ocr, katCanOcr());
                 menuItem.toggleSubMenu();
             }
         });
@@ -6033,6 +6046,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         menuItem.addSubItem(gallery_menu_savegif, R.drawable.msg_gif, getString(R.string.SaveToGIFs)).setColors(0xfffafafa, 0xfffafafa);
         menuItem.addSubItem(gallery_menu_showinchat, R.drawable.msg_message, getString(R.string.ShowInChat)).setColors(0xfffafafa, 0xfffafafa);
         menuItem.addSubItem(gallery_menu_create_sticker, R.drawable.msg_sticker, getString(R.string.CreateSticker)).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(gallery_menu_kat_ocr, R.drawable.msg_copy, getString(R.string.KatOcrMenu)).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.hideSubItem(gallery_menu_kat_ocr);
         menuItem.addSubItem(gallery_menu_reply, R.drawable.menu_reply, getString(R.string.Reply)).setColors(0xfffafafa, 0xfffafafa);
         menuItem.addSubItem(gallery_menu_report, R.drawable.msg_report, getString(R.string.ReportProfilePhoto)).setColors(0xfffafafa, 0xfffafafa);
         menuItem.addSubItem(gallery_menu_share, R.drawable.msg_shareout, getString(R.string.ShareFile)).setColors(0xfffafafa, 0xfffafafa);
@@ -10245,6 +10260,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (videoPlayer == null && (photoViewerWebView == null || !photoViewerWebView.isControllable())) {
             return;
         }
+        katUpdateOcrItem(); // (Kat: the video's text button, once its player is there)
         if (ads != null) {
             ads.setWaitingPaused(!playWhenReady || playbackState != ExoPlayer.STATE_READY);
         }
@@ -14625,6 +14641,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         setIsAboutToSwitchToIndex(index, init, animated, false);
     }
     private void setIsAboutToSwitchToIndex(int index, boolean init, boolean animated, boolean force) {
+        katOcrRemove();
+        AndroidUtilities.runOnUIThread(this::katUpdateOcrItem);
         if (!init && switchingToIndex == index && !force) {
             return;
         }
@@ -18205,6 +18223,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void closePhoto(boolean animated, boolean fromEditMode) {
+        // Kat: back (or ✕) first closes the highlighted text of the image; anything else closes both
+        if (katOcrOverlay != null) {
+            if (animated && !fromEditMode) {
+                katOcrClose();
+                return;
+            }
+            katOcrRemove();
+        }
         if (stickerMakerView != null) {
             stickerMakerView.isThanosInProgress = false;
             if (cutOutBtn.isCancelState()) {
@@ -19075,9 +19101,25 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
     float lastX;
     float longPressX;
+    float longPressY;   // (Kat: where a photo is held, for its text — KatOcr)
     Runnable longPressRunnable = this::onLongPress;
 
     private boolean onTouchEvent(MotionEvent ev) {
+        // Kat: while the text of the image is highlighted (KatOcr), the touches are for it
+        final int katAction = ev.getActionMasked();
+        if (katAction == MotionEvent.ACTION_DOWN) {
+            katOcrFingerDown = true;
+        } else if (katAction == MotionEvent.ACTION_UP || katAction == MotionEvent.ACTION_CANCEL) {
+            katOcrFingerDown = false;
+        }
+        if (katOcrOverlay != null) {
+            AndroidUtilities.cancelRunOnUIThread(longPressRunnable);
+            final MotionEvent e = MotionEvent.obtain(ev);
+            e.offsetLocation(-containerView.getX(), -containerView.getY());
+            katOcrOverlay.handleTouch(e);
+            e.recycle();
+            return true;
+        }
         lastX = ev.getX();
         if (currentEditMode == EDIT_MODE_PAINT && animationStartTime != 0 && (ev.getActionMasked() == MotionEvent.ACTION_DOWN || ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)) {
             if (ev.getPointerCount() >= 2) {
@@ -19210,6 +19252,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 longPressX = ev.getX();
+                longPressY = ev.getY();
                 AndroidUtilities.runOnUIThread(longPressRunnable, 300);
             } else {
                 AndroidUtilities.cancelRunOnUIThread(longPressRunnable);
@@ -20597,7 +20640,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             } else if (photoProgressViews[0].backgroundState == PROGRESS_PAUSE) {
                 ty += dpf2(8) * (1f - actionBar.getAlpha());
             }
-            if (seekSpeedDrawable == null || !seekSpeedDrawable.isShown()) {
+            if ((seekSpeedDrawable == null || !seekSpeedDrawable.isShown()) && katOcrOverlay == null) {
                 canvas.save();
                 canvas.translate(tx, ty);
                 photoProgressViews[0].setScale(1.0f);
@@ -20925,6 +20968,15 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void onLongPress() {
+        // Kat: holding a photo reads its text (a video still fast-forwards: its text has its own button)
+        if (!katOcrIsVideo() && katCanOcr()) {
+            discardTap = true;
+            try {
+                containerView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS, android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            } catch (Exception ignore) {}
+            katOcr(longPressX - containerView.getX(), longPressY - containerView.getY());
+            return;
+        }
         if (videoPlayer != null && scale <= 1.35f) {
             long current = videoPlayer.getCurrentPosition();
             long total = videoPlayer.getDuration();
@@ -20948,6 +21000,142 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 videoPlayerRewinder.startRewind(videoPlayer, forward, longPressX, currentVideoSpeed, seekSpeedDrawable);
             }
         }
+    }
+
+    // ---------- Kat: the text of the image (KatOcr) ----------
+
+    /** A photo or a video of a chat (or of a Rich message), seen, not being edited, where saving isn't restricted. */
+    private boolean katCanOcr() {
+        if (parentActivity == null || !allowShare || currentEditMode != EDIT_MODE_NONE || sendPhotoType == SELECT_TYPE_STICKER) return false;
+        if (currentMessageObject == null && pageBlocksAdapter == null) return false;
+        if (katOcrIsVideo()) {
+            if (videoPlayer == null || videoPlayer.isPlaying()) return false;
+            final View v = katOcrVideoView();
+            return v != null && v.getWidth() > 0 && v.getHeight() > 0;
+        }
+        final Bitmap b = centerImage.getBitmap();
+        return b != null && !b.isRecycled();
+    }
+
+    /** The video's text button: shown for the videos whose text can be read. */
+    private void katUpdateOcrItem() {
+        if (katOcrVideoItem == null) return;
+        final boolean show = katOcrIsVideo() && parentActivity != null && allowShare && currentEditMode == EDIT_MODE_NONE
+            && sendPhotoType != SELECT_TYPE_STICKER && (currentMessageObject != null || pageBlocksAdapter != null);
+        final int v = show ? View.VISIBLE : View.GONE;
+        if (katOcrVideoItem.getVisibility() != v) katOcrVideoItem.setVisibility(v);
+    }
+
+    /** The video's text button: pauses it (if playing) and highlights the text of that frame. */
+    private void katOcrVideo() {
+        if (katOcrOverlay != null) {
+            katOcrClose();
+            return;
+        }
+        if (videoPlayer == null) return;
+        if (videoPlayer.isPlaying()) {
+            toggleVideoPlayer();
+            AndroidUtilities.runOnUIThread(() -> katOcr(-1, -1), 250);
+        } else {
+            katOcr(-1, -1);
+        }
+    }
+
+    private boolean katOcrIsVideo() {
+        return isCurrentVideo || videoPlayer != null;
+    }
+
+    private View katOcrVideoView() {
+        if (usedSurfaceView) return videoSurfaceView;
+        return videoTextureView != null && videoTextureView.isAvailable() ? videoTextureView : null;
+    }
+
+    /** Reads the text of what is on screen (the photo, or the frame of the paused video); (x, y), where it was held (-1: from ⋮), picks the block to copy. */
+    private void katOcr(float x, float y) {
+        if (!katCanOcr()) return;
+        if (katOcrIsVideo()) {
+            final View v = katOcrVideoView();
+            final Bitmap frame;
+            try {
+                if (v == videoSurfaceView) {
+                    frame = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
+                    AndroidUtilities.getBitmapFromSurface(videoSurfaceView, frame, () -> katOcrRead(frame, 0, x, y, -1f));
+                    return;
+                }
+                frame = videoTextureView.getBitmap();
+            } catch (Throwable e) {
+                FileLog.e(e);
+                return;
+            }
+            katOcrRead(frame, 0, x, y, -1f);
+            return;
+        }
+        final Bitmap bitmap;
+        try {
+            bitmap = centerImage.getBitmap().copy(Bitmap.Config.ARGB_8888, false);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return;
+        }
+        katOcrRead(bitmap, centerImage.getOrientation(), x, y, -1f);
+    }
+
+    private org.telegram.ui.Components.KatOcr.Overlay katOcrOverlay;
+    private boolean katOcrFingerDown, katOcrBusy;
+
+    /** The text read, highlighted over the image (KatOcr.Overlay): (x, y), where it was held (-1: from ⋮, all selected). */
+    private void katOcrRead(Bitmap bitmap, int rotation, float x, float y, float fit) {
+        if (bitmap == null || katOcrBusy || katOcrOverlay != null) return;
+        final boolean swap = rotation == 90 || rotation == 270;
+        final float bw = swap ? bitmap.getHeight() : bitmap.getWidth(), bh = swap ? bitmap.getWidth() : bitmap.getHeight();
+        if (bw <= 0 || bh <= 0) return;
+        final Activity activity = parentActivity;
+        final int index = currentIndex;
+        katOcrBusy = true;
+        org.telegram.ui.Components.KatOcr.recognize(bitmap, rotation, text -> {
+            katOcrBusy = false;
+            if (!isVisible || parentActivity != activity || currentIndex != index || containerView == null) return;
+            if (text == null) {
+                BulletinFactory.of(containerView, resourcesProvider).createErrorBulletin(getString(R.string.KatOcrFailed)).show();
+                return;
+            }
+            final org.telegram.ui.Components.KatOcr.Overlay overlay = new org.telegram.ui.Components.KatOcr.Overlay(activity, text, out -> {
+                // (as the image is drawn now: its fit to the screen, then the viewer's zoom, move and turn)
+                final float cw = getContainerViewWidth(), ch = getContainerViewHeight();
+                final float s = (fit > 0 ? fit : Math.min(cw / bw, ch / bh)) * scale;
+                out.setTranslate(-bw / 2f, -bh / 2f);
+                out.postScale(s, s);
+                out.postTranslate(cw / 2f + translationX, ch / 2f + translationY);
+                return true;
+            }, copied -> {
+                AndroidUtilities.addToClipboard(copied);
+                BulletinFactory.of(containerView, resourcesProvider).createCopyBulletin(getString(R.string.TextCopied)).show();
+            }, this::katOcrRemove);
+            if (overlay.isEmpty()) {
+                BulletinFactory.of(containerView, resourcesProvider).createErrorBulletin(getString(R.string.KatOcrNone)).show();
+                return;
+            }
+            katOcrOverlay = overlay;
+            containerView.addView(overlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            if (x >= 0) {
+                overlay.startAt(x, y, katOcrFingerDown);
+            }
+            containerView.invalidate();
+        });
+    }
+
+    /** Closes the highlighted text (with its fade); true if it was open. */
+    private boolean katOcrClose() {
+        if (katOcrOverlay == null) return false;
+        katOcrOverlay.close();
+        return true;
+    }
+
+    private void katOcrRemove() {
+        if (katOcrOverlay == null) return;
+        AndroidUtilities.removeFromParent(katOcrOverlay);
+        katOcrOverlay = null;
+        if (containerView != null) containerView.invalidate();
     }
 
     public VideoPlayerRewinder getVideoPlayerRewinder() {
@@ -24218,6 +24406,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     ContentPreviewViewer.getInstance().closeWithMenu();
                     return false;
                 }
+                if (katOcrClose()) return true;
                 PhotoViewer.getInstance().closePhoto(true, false);
                 return true;
             }

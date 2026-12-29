@@ -1008,6 +1008,17 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 searchResultMessages.clear();
             }
             searchWas = true;
+            // Kat: the hidden chats (KatChatLock) aren't found here: they are only in ⋮ > Hidden chats
+            for (int i = 0; i < result.size(); ++i) {
+                final Object o = result.get(i);
+                final long did = o instanceof TLRPC.User ? ((TLRPC.User) o).id : o instanceof TLRPC.Chat ? -((TLRPC.Chat) o).id
+                    : o instanceof TLRPC.EncryptedChat ? DialogObject.makeEncryptedDialogId(((TLRPC.EncryptedChat) o).id) : 0;
+                if (did != 0 && org.telegram.messenger.KatChatLock.isHidden(currentAccount, did)) {
+                    result.remove(i);
+                    if (names != null && i < names.size()) names.remove(i);
+                    i--;
+                }
+            }
             for (int i = 0; i < result.size(); ++i) {
                 if (!filter(result.get(i))) {
                     result.remove(i);
@@ -2350,7 +2361,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             filteredRecentSearchObjects.clear();
             final int count = recentSearchObjects.size();
             for (int i = 0; i < count; ++i) {
-                if (delegate != null && delegate.getSearchForumDialogId() == recentSearchObjects.get(i).did || !filter(recentSearchObjects.get(i).object)) {
+                if (delegate != null && delegate.getSearchForumDialogId() == recentSearchObjects.get(i).did || !filter(recentSearchObjects.get(i).object) || org.telegram.messenger.KatChatLock.isHidden(currentAccount, recentSearchObjects.get(i).did)) {
                     continue;
                 }
                 filteredRecentSearchObjects.add(recentSearchObjects.get(i));
@@ -2364,7 +2375,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             if (obj == null || obj.object == null) {
                 continue;
             }
-            if (delegate != null && delegate.getSearchForumDialogId() == obj.did || !filter(recentSearchObjects.get(i).object)) {
+            if (delegate != null && delegate.getSearchForumDialogId() == obj.did || !filter(recentSearchObjects.get(i).object) || org.telegram.messenger.KatChatLock.isHidden(currentAccount, obj.did)) {
                 continue;
             }
             String title = null, username = null;

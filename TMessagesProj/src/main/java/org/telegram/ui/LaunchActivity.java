@@ -802,6 +802,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         org.telegram.ui.Components.KatChatSwitcher.onBackProgressed(backEvent.getTouchX(), backEvent.getTouchY());
 
                         final float progress = backEvent.getProgress();
+                        // Kat: with the column of the right edge up, no back animation under it (KatChatSwitcher.isShowing)
+                        if (org.telegram.ui.Components.KatChatSwitcher.isShowing()) return;
                         if (!predictiveBackStarted && progress > LAZY_START) {
                             predictiveBackStarted = true;
                             onBackStartedInternal(backEvent);

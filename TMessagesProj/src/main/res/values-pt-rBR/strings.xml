@@ -1564,8 +1564,8 @@
     <string name="KatStickerPackOpen">Ver</string>
     <string name="KatStickerSaved">Salva em **Downloads**</string>
     <string name="KatChatLock">Chats bloqueados</string>
-    <string name="KatChatLockInfo">Bloqueie chats com um código, como o bloqueio por senha do app, mas só os chats que você escolher. Para bloquear um chat, abra-o e toque em ⋮ &gt; Bloquear chat.</string>
-    <string name="KatChatLockHint">Os chats bloqueados (%1$d) só abrem com este código. Para bloquear ou desbloquear um chat, abra-o e toque em ⋮.</string>
+    <string name="KatChatLockInfo">Bloqueie chats com um código, como o código de bloqueio do app, mas só os chats que você escolher. Para bloquear um chat, abra-o e toque em ⋮ &gt; Bloquear chat, ou segure-o em Chats e toque em ⋮.</string>
+    <string name="KatChatLockHint">Os chats bloqueados (%1$d) só abrem com este código. Para bloquear ou desbloquear um chat, abra-o e toque em ⋮, ou segure-o em Chats.</string>
     <string name="KatChatLockAutoInfo">Depois desse tempo fora dos chats bloqueados (ou do app), o código é pedido de novo.</string>
     <string name="KatChatLockAtOnce">Ao sair do chat</string>
     <string name="KatChatLockDisableInfo">Remover o código? Todos os chats bloqueados serão desbloqueados.</string>
@@ -1579,4 +1579,25 @@
     <string name="KatChatLockLockedChat">Chat bloqueado</string>
     <string name="KatChatLockCreatePin">Digite os 4 dígitos que você usará para abrir os chats bloqueados.</string>
     <string name="KatChatLockCreatePassword">Digite a senha que você usará para abrir os chats bloqueados.</string>
+    <string name="KatOcrFailed">Não foi possível ler o texto. Tente de novo em um momento.</string>
+    <string name="KatOcrMenu">Copiar texto da imagem</string>
+    <string name="KatOcrConfidence">Texto em imagens: certeza</string>
+    <string name="KatOcrConfidenceInfo">Quão seguro o Kat deve estar para considerar algo de uma imagem (ou de um vídeo pausado) como texto. Mais alto: menos erros, como um logo lido como letras. Mais baixo: marca mais, até texto borrado ou estranho.</string>
+    <string name="KatOcrNone">Nenhum texto encontrado na imagem.</string>
+    <string name="KatChatLockHiddenAlso">Os chats ocultos estão em ⋮ &gt; Chats ocultos.</string>
+    <string name="KatChatShown">O chat voltou para a lista de Chats.</string>
+    <string name="KatChatHidden">Chat oculto: está em ⋮ &gt; Chats ocultos.</string>
+    <string name="KatChatUnhide">Mostrar em Chats</string>
+    <string name="KatChatHide">Ocultar chat</string>
+    <string name="KatHiddenChatsEmpty">Não há chats ocultos.\nPara ocultar um, bloqueie-o e marque «Ocultar da lista de chats».</string>
+    <string name="KatHiddenChatsEnterInfo">Digite o código para ver os chats ocultos.</string>
+    <string name="KatHiddenChats">Chats ocultos</string>
+    <string name="KatChatLockUnlockedMany">%1$d chats não estão mais bloqueados.</string>
+    <string name="KatChatLockLockedMany">%1$d chats bloqueados: vão pedir o código para abrir.</string>
+    <string name="KatChatLockUnlockInfo">Digite o código para remover o bloqueio.</string>
+    <string name="KatChatLockLockBtn">Bloquear</string>
+    <string name="KatChatLockHideOption">Ocultar da lista de chats</string>
+    <string name="KatChatLockLockMany">Bloquear %1$d chats</string>
+    <string name="KatChatLockAskTextMany">Só poderão ser abertos com o código dos chats bloqueados.</string>
+    <string name="KatChatLockAskText">Só poderá ser aberto com o código dos chats bloqueados.</string>
 </resources>

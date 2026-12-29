@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.SystemClock;
 
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ChatActivity;
@@ -40,6 +41,8 @@ public final class KatChatLock {
     private static int badTries;
     private static long retryUntil;
     private static final HashSet<String> locked = new HashSet<>();
+    /** Locked chats also kept out of the chat list: they are in ⋮ > Hidden chats (KatHiddenChatsActivity). */
+    private static final HashSet<String> hidden = new HashSet<>();
 
     /** Unlocked until: nothing locked is open and the auto-lock time went by. */
     private static boolean unlocked;
@@ -65,6 +68,10 @@ public final class KatChatLock {
         locked.clear();
         final Set<String> set = p.getStringSet("locked", null);
         if (set != null) locked.addAll(set);
+        hidden.clear();
+        final Set<String> h = p.getStringSet("hidden", null);
+        if (h != null) hidden.addAll(h);
+        hidden.retainAll(locked);
     }
 
     private static void save() {
@@ -77,6 +84,7 @@ public final class KatChatLock {
             .putInt("badTries", badTries)
             .putLong("retryUntil", retryUntil)
             .putStringSet("locked", new HashSet<>(locked))
+            .putStringSet("hidden", new HashSet<>(hidden))
             .apply();
     }
 
@@ -147,6 +155,7 @@ public final class KatChatLock {
         hash = "";
         salt = new byte[0];
         locked.clear();
+        hidden.clear();
         unlocked = false;
         save();
         reloadDialogs();
@@ -193,9 +202,136 @@ public final class KatChatLock {
             locked.add(key(account, dialogId));
         } else {
             locked.remove(key(account, dialogId));
+            hidden.remove(key(account, dialogId));
         }
         save();
         reloadDialogs();
+    }
+
+    // ---------- hidden chats ----------
+
+    public static boolean isHidden(int account, long dialogId) {
+        return isLocked(account, dialogId) && hidden.contains(key(account, dialogId));
+    }
+
+    /** Only a locked chat can be hidden. */
+    public static void setHidden(int account, long dialogId, boolean value) {
+        load();
+        if (value && !locked.contains(key(account, dialogId))) return;
+        if (value) hidden.add(key(account, dialogId)); else hidden.remove(key(account, dialogId));
+        save();
+        reloadDialogs();
+    }
+
+    public static boolean hasHidden() {
+        load();
+        return !hash.isEmpty() && !hidden.isEmpty();
+    }
+
+    /** The chat list without the hidden chats (the same list when there are none). */
+    public static java.util.ArrayList<TLRPC.Dialog> withoutHidden(int account, java.util.ArrayList<TLRPC.Dialog> list) {
+        if (list == null || !hasHidden()) return list;
+        final String prefix = UserConfig.getInstance(account).getClientUserId() + "_";
+        java.util.ArrayList<TLRPC.Dialog> out = null;
+        for (int i = 0; i < list.size(); i++) {
+            final TLRPC.Dialog d = list.get(i);
+            if (d != null && hidden.contains(prefix + d.id)) {
+                if (out == null) {
+                    out = new java.util.ArrayList<>(list.size());
+                    out.addAll(list.subList(0, i));
+                }
+            } else if (out != null) {
+                out.add(d);
+            }
+        }
+        return out == null ? list : out;
+    }
+
+    /** The hidden chats of this account, in the order of the chat list (the archive's after). */
+    public static java.util.ArrayList<TLRPC.Dialog> hiddenDialogs(int account) {
+        final java.util.ArrayList<TLRPC.Dialog> out = new java.util.ArrayList<>();
+        if (!hasHidden()) return out;
+        final MessagesController c = MessagesController.getInstance(account);
+        for (int folder = 0; folder <= 1; folder++) {
+            for (TLRPC.Dialog d : c.getDialogs(folder)) {
+                if (d != null && !(d instanceof TLRPC.TL_dialogFolder) && isHidden(account, d.id)) out.add(d);
+            }
+        }
+        return out;
+    }
+
+    // ---------- locking and unlocking from the app (a chat's ⋮, the chat list's selection) ----------
+
+    /**
+     * Asks to lock these chats, with the option to hide them (off by default); the first time, the code is created
+     * first, and with other chats locked (and the code not entered), it is asked first. `done` after they're locked.
+     */
+    public static void askLock(BaseFragment from, int account, long[] dialogIds, Runnable done) {
+        if (from == null || from.getParentActivity() == null || dialogIds == null || dialogIds.length == 0) return;
+        final android.content.Context context = from.getParentActivity();
+        final org.telegram.ui.ActionBar.Theme.ResourcesProvider rp = from.getResourceProvider();
+        final android.widget.LinearLayout box = new android.widget.LinearLayout(context);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final android.widget.TextView text = new android.widget.TextView(context);
+        text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16);
+        text.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack, rp));
+        text.setText(LocaleController.getString(dialogIds.length == 1 ? R.string.KatChatLockAskText : R.string.KatChatLockAskTextMany));
+        box.addView(text, org.telegram.ui.Components.LayoutHelper.createLinear(-1, -2, 24, 4, 24, 8));
+        final org.telegram.ui.Cells.CheckBoxCell hide = new org.telegram.ui.Cells.CheckBoxCell(context, 1, rp);
+        hide.setBackground(org.telegram.ui.ActionBar.Theme.getSelectorDrawable(false));
+        hide.setText(LocaleController.getString(R.string.KatChatLockHideOption), "", false, false);
+        hide.setPadding(LocaleController.isRTL ? AndroidUtilities.dp(16) : AndroidUtilities.dp(8), 0, LocaleController.isRTL ? AndroidUtilities.dp(8) : AndroidUtilities.dp(16), 0);
+        hide.setOnClickListener(v -> hide.setChecked(!hide.isChecked(), true));
+        box.addView(hide, org.telegram.ui.Components.LayoutHelper.createLinear(-1, 48));
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(context, rp)
+            .setTitle(dialogIds.length == 1 ? LocaleController.getString(R.string.KatChatLockLock) : LocaleController.formatString(R.string.KatChatLockLockMany, dialogIds.length))
+            .setView(box)
+            .setPositiveButton(LocaleController.getString(R.string.KatChatLockLockBtn), (d, w) -> lockNow(from, account, dialogIds, hide.isChecked(), done))
+            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+            .show();
+    }
+
+    private static void lockNow(BaseFragment from, int account, long[] ids, boolean hideThem, Runnable done) {
+        final Runnable apply = () -> {
+            for (long id : ids) {
+                setLocked(account, id, true);
+                if (hideThem) setHidden(account, id, true);
+            }
+            if (done != null) done.run();
+        };
+        if (!hasPasscode()) {
+            final PasscodeActivity setup = PasscodeActivity.forChatLock(PasscodeActivity.TYPE_SETUP_CODE);
+            setup.setOnOpenedSettings(apply);
+            from.presentFragment(setup);
+        } else if (lockedCount() > 0 && !isUnlocked()) {
+            // (with other chats locked, locking these must not open them: the code first)
+            from.presentFragment(PasscodeActivity.forChatLock(PasscodeActivity.TYPE_ENTER_CODE_TO_OPEN_CHAT).setOnUnlocked(code -> {
+                apply.run();
+                code.finishFragment();
+            }));
+        } else {
+            apply.run();
+        }
+    }
+
+    /** Removing the lock always asks for the code (even with the chat open). `done` after it's removed. */
+    public static void askUnlock(BaseFragment from, int account, long[] dialogIds, Runnable done) {
+        if (from == null || dialogIds == null || dialogIds.length == 0) return;
+        from.presentFragment(PasscodeActivity.forChatLock(PasscodeActivity.TYPE_ENTER_CODE_TO_OPEN_CHAT)
+            .setEnterInfo(LocaleController.getString(R.string.KatChatLockUnlockInfo))
+            .setOnUnlocked(code -> {
+                for (long id : dialogIds) setLocked(account, id, false);
+                code.finishFragment();
+                if (done != null) done.run();
+            }));
+    }
+
+    /** ⋮ > Hidden chats: always after the code; inside, their chats open without asking it again. */
+    public static void openHidden(BaseFragment from) {
+        if (from == null || !hasPasscode()) return;
+        from.presentFragment(PasscodeActivity.forChatLock(PasscodeActivity.TYPE_ENTER_CODE_TO_OPEN_CHAT)
+            .setEnterInfo(LocaleController.getString(R.string.KatHiddenChatsEnterInfo))
+            .setOnUnlocked(code -> code.presentFragment(new org.telegram.ui.KatHiddenChatsActivity(), true)));
     }
 
     public static int lockedCount() {
@@ -269,7 +405,7 @@ public final class KatChatLock {
 
     /** A locked chat (or its profile) closed: with none left open, the time starts. */
     public static void onClosed(BaseFragment fragment) {
-        if (unlocked && closedSince == 0 && isLocked(fragment.getCurrentAccount(), dialogOf(fragment)) && !anyLockedOpen(fragment)) {
+        if (unlocked && closedSince == 0 && (fragment instanceof org.telegram.ui.KatHiddenChatsActivity || isLocked(fragment.getCurrentAccount(), dialogOf(fragment))) && !anyLockedOpen(fragment)) {
             closedSince = SystemClock.elapsedRealtime();
             AndroidUtilities.cancelRunOnUIThread(reloadDialogs);
             AndroidUtilities.runOnUIThread(reloadDialogs, autoLockIn * 1000L + 300);
@@ -292,7 +428,8 @@ public final class KatChatLock {
         final List<BaseFragment> stack = layout.getFragmentStack();
         if (stack == null) return false;
         for (BaseFragment f : stack) {
-            if (f != except && f != null && isLocked(f.getCurrentAccount(), dialogOf(f))) return true;
+            // (the hidden chats' list counts as a locked chat open: its chats open without the code again)
+            if (f != except && f != null && (f instanceof org.telegram.ui.KatHiddenChatsActivity || isLocked(f.getCurrentAccount(), dialogOf(f)))) return true;
         }
         return false;
     }

@@ -2470,7 +2470,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 nameString = ((String) nameString).replace('\n', ' ');
             }
             // Kat: a padlock before the name of a locked chat
-            if (currentDialogFolderId == 0 && nameString != null && org.telegram.messenger.KatChatLock.isLocked(currentAccount, currentDialogId)) {
+            katLockDrawn = currentDialogFolderId == 0 && org.telegram.messenger.KatChatLock.isLocked(currentAccount, currentDialogId);
+            if (katLockDrawn && nameString != null) {
                 final SpannableStringBuilder locked = new SpannableStringBuilder("L ");
                 final ColoredImageSpan lock = new ColoredImageSpan(R.drawable.list_secret);
                 locked.setSpan(lock, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -3339,6 +3340,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         return update(mask, true);
     }
 
+    /** Kat: whether the padlock of a locked chat was drawn (see KatChatLock). */
+    private boolean katLockDrawn;
+
     public boolean update(int mask, boolean animated) {
         boolean requestLayout = false;
         boolean rebuildLayout = false;
@@ -3473,6 +3477,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
             if (mask != 0) {
                 boolean continueUpdate = false;
+                // Kat: locked or unlocked meanwhile (the padlock and the spoiler come and go at once)
+                if (katLockDrawn != (currentDialogFolderId == 0 && org.telegram.messenger.KatChatLock.isLocked(currentAccount, currentDialogId))) {
+                    continueUpdate = true;
+                }
                 if (user != null && !MessagesController.isSupportUser(user) && !user.bot && (mask & MessagesController.UPDATE_MASK_STATUS) != 0) {
                     user = MessagesController.getInstance(currentAccount).getUser(user.id);
                     if (wasDrawnOnline != isOnline()) {

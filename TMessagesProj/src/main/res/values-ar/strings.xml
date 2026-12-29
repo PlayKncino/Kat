@@ -1558,8 +1558,8 @@
     <string name="KatStickerPackOpen">عرض</string>
     <string name="KatStickerSaved">تم الحفظ في **التنزيلات**</string>
     <string name="KatChatLock">الدردشات المقفلة</string>
-    <string name="KatChatLockInfo">اقفل الدردشات برمز، مثل رمز قفل التطبيق، ولكن فقط الدردشات التي تختارها. لقفل دردشة، افتحها واضغط ⋮ &gt; قفل الدردشة.</string>
-    <string name="KatChatLockHint">الدردشات المقفلة (%1$d) لا تُفتح إلا بهذا الرمز. لقفل دردشة أو فتحها، افتحها واضغط ⋮.</string>
+    <string name="KatChatLockInfo">اقفل الدردشات برمز، مثل رمز قفل التطبيق، لكن للدردشات التي تختارها فقط. لقفل دردشة، افتحها واضغط ⋮ &gt; قفل الدردشة، أو اضغط عليها مطولًا في الدردشات ثم ⋮.</string>
+    <string name="KatChatLockHint">الدردشات المقفلة (%1$d) لا تُفتح إلا بهذا الرمز. لقفل دردشة أو فتحها، افتحها واضغط ⋮، أو اضغط عليها مطولًا في الدردشات.</string>
     <string name="KatChatLockAutoInfo">بعد هذه المدة بعيدًا عن الدردشات المقفلة (أو عن التطبيق)، يُطلب الرمز مرة أخرى.</string>
     <string name="KatChatLockAtOnce">عند مغادرة الدردشة</string>
     <string name="KatChatLockDisableInfo">إزالة الرمز؟ سيتم فتح جميع الدردشات المقفلة.</string>
@@ -1573,4 +1573,25 @@
     <string name="KatChatLockLockedChat">دردشة مقفلة</string>
     <string name="KatChatLockCreatePin">أدخل الأرقام الأربعة التي ستستخدمها لفتح الدردشات المقفلة.</string>
     <string name="KatChatLockCreatePassword">أدخل كلمة المرور التي ستستخدمها لفتح الدردشات المقفلة.</string>
+    <string name="KatOcrFailed">تعذّرت قراءة النص. حاول مجددًا بعد قليل.</string>
+    <string name="KatOcrMenu">نسخ النص من الصورة</string>
+    <string name="KatOcrConfidence">النص في الصور: درجة الثقة</string>
+    <string name="KatOcrConfidenceInfo">مدى ثقة Kat المطلوبة ليعتبر شيئًا في صورة (أو فيديو متوقف) نصًا. أعلى: أخطاء أقل، مثل شعار يُقرأ كحروف. أقل: يحدد أكثر، حتى النص الباهت أو الغريب.</string>
+    <string name="KatOcrNone">لم يُعثر على نص في الصورة.</string>
+    <string name="KatChatLockHiddenAlso">الدردشات المخفية في ⋮ &gt; الدردشات المخفية.</string>
+    <string name="KatChatShown">عادت الدردشة إلى قائمة الدردشات.</string>
+    <string name="KatChatHidden">تم إخفاء الدردشة: إنها في ⋮ &gt; الدردشات المخفية.</string>
+    <string name="KatChatUnhide">إظهار في الدردشات</string>
+    <string name="KatChatHide">إخفاء الدردشة</string>
+    <string name="KatHiddenChatsEmpty">لا توجد دردشات مخفية.\nلإخفاء دردشة، اقفلها وحدد «إخفاء من قائمة الدردشات».</string>
+    <string name="KatHiddenChatsEnterInfo">أدخل الرمز لعرض الدردشات المخفية.</string>
+    <string name="KatHiddenChats">الدردشات المخفية</string>
+    <string name="KatChatLockUnlockedMany">لم تعد %1$d دردشات مقفلة.</string>
+    <string name="KatChatLockLockedMany">تم قفل %1$d دردشات: ستطلب الرمز لفتحها.</string>
+    <string name="KatChatLockUnlockInfo">أدخل الرمز لإزالة القفل.</string>
+    <string name="KatChatLockLockBtn">قفل</string>
+    <string name="KatChatLockHideOption">إخفاء من قائمة الدردشات</string>
+    <string name="KatChatLockLockMany">قفل %1$d دردشات</string>
+    <string name="KatChatLockAskTextMany">لن تُفتح إلا برمز الدردشات المقفلة.</string>
+    <string name="KatChatLockAskText">لن تُفتح إلا برمز الدردشات المقفلة.</string>
 </resources>

@@ -177,6 +177,13 @@ public class KatSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(getString(R.string.KatStickerStatusInfo)));
         items.add(UItem.asCheck(ID_QUICK_STICKER, getString(R.string.KatQuickStickerReply)).setChecked(KatConfig.get(KatConfig.QUICK_STICKER_REPLY)));
         items.add(UItem.asShadow(getString(R.string.KatQuickStickerReplyInfo)));
+        items.add(UItem.asHeader(getString(R.string.KatOcrConfidence)));
+        final int ocrStep = KatConfig.OCR_CONFIDENCE_STEP;
+        items.add(UItem.asIntSlideView(1,
+            KatConfig.OCR_CONFIDENCE_MIN / ocrStep, KatConfig.getInt(KatConfig.OCR_CONFIDENCE) / ocrStep, KatConfig.OCR_CONFIDENCE_MAX / ocrStep,
+            v -> (v * ocrStep) + "%",
+            v -> KatConfig.setInt(KatConfig.OCR_CONFIDENCE, v * ocrStep)));
+        items.add(UItem.asShadow(getString(R.string.KatOcrConfidenceInfo)));
         items.add(UItem.asHeader(getString(R.string.KatSendQuality)));
         items.add(UItem.asCheck(ID_PHOTO_HD, getString(R.string.KatPhotoHd)).setChecked(SharedConfig.photoHighQualityDefault));
         items.add(UItem.asShadow(getString(R.string.KatPhotoHdInfo)));

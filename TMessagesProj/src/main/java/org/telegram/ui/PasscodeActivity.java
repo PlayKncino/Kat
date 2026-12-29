@@ -203,6 +203,14 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         return this;
     }
 
+    /** The text over the code (TYPE_ENTER_CODE_TO_OPEN_CHAT): what the code is asked for. */
+    private String enterInfo;
+
+    public PasscodeActivity setEnterInfo(String text) {
+        enterInfo = text;
+        return this;
+    }
+
     /** Closed without the right code. */
     public PasscodeActivity setOnCancelled(Runnable onCancelled) {
         this.onCancelled = onCancelled;
@@ -1027,7 +1035,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     private void updateFields() {
         String text;
         if (type == TYPE_ENTER_CODE_TO_OPEN_CHAT) {
-            text = LocaleController.getString(R.string.KatChatLockEnterInfo);
+            text = enterInfo != null ? enterInfo : LocaleController.getString(R.string.KatChatLockEnterInfo);
         } else if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS) {
             text = LocaleController.getString(R.string.EnterYourPasscodeInfo);
         } else if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {

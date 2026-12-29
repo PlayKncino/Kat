@@ -1886,6 +1886,8 @@ public class ChatActivity extends BaseFragment implements
     private final static int kat_recent_actions = 1100;
     private final static int kat_lock_chat = 1107;
     private final static int kat_unlock_chat = 1108;
+    private final static int kat_hide_chat = 1109;
+    private final static int kat_unhide_chat = 1110;
 
     private final static int chat_menu_topic_create = 73;
     private final static int chat_menu_topics_panel = 75;
@@ -3565,41 +3567,20 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
-    /** Locks or unlocks this chat; the first time, the code for the locked chats is created first. */
-    private void katToggleLock(boolean lock) {
-        if (!lock) {
-            org.telegram.messenger.KatChatLock.setLocked(currentAccount, dialog_id, false);
-            katLockChanged(false);
-            return;
-        }
-        if (!org.telegram.messenger.KatChatLock.hasPasscode()) {
-            final PasscodeActivity setup = PasscodeActivity.forChatLock(PasscodeActivity.TYPE_SETUP_CODE);
-            setup.setOnOpenedSettings(() -> {
-                org.telegram.messenger.KatChatLock.setLocked(currentAccount, dialog_id, true);
-                katLockChanged(true);
-            });
-            presentFragment(setup);
-            return;
-        }
-        if (org.telegram.messenger.KatChatLock.lockedCount() > 0 && !org.telegram.messenger.KatChatLock.isUnlocked()) {
-            // (with other chats locked, locking this one must not open them: the code first)
-            presentFragment(PasscodeActivity.forChatLock(PasscodeActivity.TYPE_ENTER_CODE_TO_OPEN_CHAT).setOnUnlocked(code -> {
-                org.telegram.messenger.KatChatLock.setLocked(currentAccount, dialog_id, true);
-                katLockChanged(true);
-                code.finishFragment();
-            }));
-            return;
-        }
-        org.telegram.messenger.KatChatLock.setLocked(currentAccount, dialog_id, true);
-        katLockChanged(true);
+    /** Kat: the ⋮ items of the locked chats, as this chat is now (KatChatLock). */
+    private void katUpdateLockItems() {
+        if (headerItem == null) return;
+        final boolean locked = org.telegram.messenger.KatChatLock.isLocked(currentAccount, dialog_id);
+        final boolean hidden = org.telegram.messenger.KatChatLock.isHidden(currentAccount, dialog_id);
+        headerItem.setSubItemShown(kat_lock_chat, !locked);
+        headerItem.setSubItemShown(kat_unlock_chat, locked);
+        headerItem.setSubItemShown(kat_hide_chat, locked && !hidden);
+        headerItem.setSubItemShown(kat_unhide_chat, locked && hidden);
     }
 
-    private void katLockChanged(boolean locked) {
-        if (headerItem != null) {
-            headerItem.setSubItemShown(kat_lock_chat, !locked);
-            headerItem.setSubItemShown(kat_unlock_chat, locked);
-        }
-        BulletinFactory.of(this).createSimpleBulletin(R.raw.passcode_lock_close, getString(locked ? R.string.KatChatLockLocked : R.string.KatChatLockUnlocked)).show();
+    private void katLockChanged(int text) {
+        katUpdateLockItems();
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.passcode_lock_close, getString(text)).show();
     }
 
     @Override
@@ -4078,8 +4059,13 @@ public class ChatActivity extends BaseFragment implements
                     share();
                 } else if (id == kat_recent_actions) {
                     presentFragment(new ChannelAdminLogActivity(currentChat));
-                } else if (id == kat_lock_chat || id == kat_unlock_chat) {
-                    katToggleLock(id == kat_lock_chat);
+                } else if (id == kat_lock_chat) {
+                    org.telegram.messenger.KatChatLock.askLock(ChatActivity.this, currentAccount, new long[]{dialog_id}, () -> katLockChanged(R.string.KatChatLockLocked));
+                } else if (id == kat_unlock_chat) {
+                    org.telegram.messenger.KatChatLock.askUnlock(ChatActivity.this, currentAccount, new long[]{dialog_id}, () -> katLockChanged(R.string.KatChatLockUnlocked));
+                } else if (id == kat_hide_chat || id == kat_unhide_chat) {
+                    org.telegram.messenger.KatChatLock.setHidden(currentAccount, dialog_id, id == kat_hide_chat);
+                    katLockChanged(id == kat_hide_chat ? R.string.KatChatHidden : R.string.KatChatShown);
                 } else if (id == open_direct) {
                     if (currentChat == null) return;
                     presentFragment(ChatActivity.of(-currentChat.linked_monoforum_id));
@@ -4734,7 +4720,9 @@ public class ChatActivity extends BaseFragment implements
                 final boolean katLocked = org.telegram.messenger.KatChatLock.isLocked(currentAccount, dialog_id);
                 headerItem.lazilyAddSubItem(kat_lock_chat, R.drawable.msg_permissions, getString(R.string.KatChatLockLock));
                 headerItem.lazilyAddSubItem(kat_unlock_chat, R.drawable.msg_permissions, getString(R.string.KatChatLockUnlockChat));
-                headerItem.setSubItemShown(katLocked ? kat_lock_chat : kat_unlock_chat, false);
+                headerItem.lazilyAddSubItem(kat_hide_chat, R.drawable.msg_archive, getString(R.string.KatChatHide));
+                headerItem.lazilyAddSubItem(kat_unhide_chat, R.drawable.msg_unarchive, getString(R.string.KatChatUnhide));
+                katUpdateLockItems();
             }
             if (!isTopic && !ChatObject.isMonoForum(currentChat)) {
                 clearHistoryItem = headerItem.lazilyAddSubItem(clear_history, R.drawable.msg_clear,

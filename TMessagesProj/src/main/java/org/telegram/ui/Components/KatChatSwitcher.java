@@ -88,6 +88,15 @@ public class KatChatSwitcher extends FrameLayout {
         }
     }
 
+    /**
+     * The column is up, carried by the back gesture: the screen must not start its own back animation under it (the
+     * chat sliding away, the chats list prepared behind). Cut short when a chat of the column opens, that animation left
+     * the chats list shifted, with an empty strip at its right.
+     */
+    public static boolean isShowing() {
+        return current != null && !current.dismissed;
+    }
+
     public static void onBackProgressed(float touchX, float touchY) {
         if (current != null) {
             current.move(touchX, touchY);
@@ -289,6 +298,7 @@ public class KatChatSwitcher extends FrameLayout {
         for (TLRPC.Dialog d : controller.getDialogs(0)) {
             if (dialogs.size() >= MAX) break;
             if (d == null || d.id == here || DialogObject.isFolderDialogId(d.id)) continue;
+            if (org.telegram.messenger.KatChatLock.isHidden(account, d.id)) continue;   // (hidden chats: only in ⋮ > Hidden chats)
             if (peer(controller, d.id) == null) continue;
             dialogs.add(d.id);
         }

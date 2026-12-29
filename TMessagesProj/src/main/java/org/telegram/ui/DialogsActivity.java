@@ -8375,7 +8375,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (!actionBar.isActionModeShowed() && !AndroidUtilities.isTablet() && !onlySelect && view instanceof DialogCell && !getMessagesController().isForum(((DialogCell) view).getDialogId()) && !rightSlidingDialogContainer.hasFragment()) {
             DialogCell cell = (DialogCell) view;
-            if (cell.isPointInsideAvatar(x, y)) {
+            // (a locked chat shows no preview: holding it selects it, as anywhere else on the row)
+            if (cell.isPointInsideAvatar(x, y) && !org.telegram.messenger.KatChatLock.needsUnlock(currentAccount, cell.getDialogId())) {
                 return showChatPreview(cell);
             }
         }
@@ -8555,6 +8556,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return false;
         }
         long dialogId = cell.getDialogId();
+        if (org.telegram.messenger.KatChatLock.needsUnlock(currentAccount, dialogId)) {
+            return false;
+        }
         Bundle args = new Bundle();
         int message_id = cell.getMessageId();
         if (DialogObject.isEncryptedDialog(dialogId)) {

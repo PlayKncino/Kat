@@ -2067,6 +2067,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         boolean preview = params.preview;
         ActionBarPopupWindow.ActionBarPopupWindowLayout menu = params.menuView;
 
+        // Kat: a locked chat opens only after its code (and shows no preview)
+        if (fragment != null && org.telegram.messenger.KatChatLock.needsUnlock(fragment)) {
+            return !checkTransitionAnimation() && org.telegram.messenger.KatChatLock.intercept(this, params);
+        }
         if (fragment == null || checkTransitionAnimation() || delegate != null && check && !delegate.needPresentFragment(this, params) || !fragment.onFragmentCreate()) {
             return false;
         }

@@ -1631,4 +1631,20 @@
     <string name="RemindDayYearAt">\'Recordar el\' d \'de\' MMM \'de\' yyyy \'a las\' HH:mm</string>
     <string name="BotsMenuTitle">Menu</string>
     <string name="Understood">👍 Entendido</string>
+    <string name="KatChatLock">Chats bloqueados</string>
+    <string name="KatChatLockInfo">Bloquea chats con un código, como el código de bloqueo de la app, pero solo los chats que elijas. Para bloquear un chat, ábrelo y toca ⋮ &gt; Bloquear chat.</string>
+    <string name="KatChatLockHint">Los chats bloqueados (%1$d) solo se abren con este código. Para bloquear o desbloquear un chat, ábrelo y toca ⋮.</string>
+    <string name="KatChatLockAutoInfo">Después de este tiempo fuera de los chats bloqueados (o de la app), se vuelve a pedir el código.</string>
+    <string name="KatChatLockAtOnce">Al salir del chat</string>
+    <string name="KatChatLockDisableInfo">¿Quitar el código? Todos los chats bloqueados se desbloquearán.</string>
+    <string name="KatChatLockEnterInfo">Introduce el código para abrir este chat bloqueado.</string>
+    <string name="KatChatLockUnlock">Desbloquear chat</string>
+    <string name="KatChatLockUsePassword">Usar contraseña</string>
+    <string name="KatChatLockLock">Bloquear chat</string>
+    <string name="KatChatLockUnlockChat">Quitar bloqueo</string>
+    <string name="KatChatLockLocked">Chat bloqueado: pedirá el código para abrirlo.</string>
+    <string name="KatChatLockUnlocked">El chat ya no está bloqueado.</string>
+    <string name="KatChatLockLockedChat">Chat bloqueado</string>
+    <string name="KatChatLockCreatePin">Pon los 4 dígitos que usarás para abrir los chats bloqueados.</string>
+    <string name="KatChatLockCreatePassword">Pon la contraseña que usarás para abrir los chats bloqueados.</string>
 </resources>

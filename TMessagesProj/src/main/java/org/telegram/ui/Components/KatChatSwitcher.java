@@ -61,7 +61,10 @@ public class KatChatSwitcher extends FrameLayout {
     private final int account;
     private final ArrayList<Long> dialogs = new ArrayList<>();
     private final ArrayList<View> items = new ArrayList<>();
-    private final TextView label;
+    /** The name of each chat, at its left: always there, and brighter on the one under the finger. */
+    private final ArrayList<TextView> labels = new ArrayList<>();
+    private static final float LABEL_IDLE = 0.6f;
+    private static final int LABEL_GAP = 10;
     private final long shownAt = SystemClock.elapsedRealtime();
     private float scroll, fingerX = -1, fingerY = -1;
     private int hovered = -1;
@@ -299,20 +302,24 @@ public class KatChatSwitcher extends FrameLayout {
             addView(v, new LayoutParams(dp(SIZE), dp(SIZE)));
         }
 
-        label = new TextView(context);
-        label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        label.setTypeface(AndroidUtilities.bold());
-        label.setTextColor(Color.WHITE);
-        label.setSingleLine(true);
-        label.setEllipsize(TextUtils.TruncateAt.END);
-        label.setMaxWidth(dp(200));
-        label.setPadding(dp(12), dp(6), dp(12), dp(6));
-        final GradientDrawable pill = new GradientDrawable();
-        pill.setCornerRadius(dp(16));
-        pill.setColor(0xCC000000);
-        label.setBackground(pill);
-        label.setAlpha(0f);
-        addView(label, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        for (View v : items) {
+            final TextView label = new TextView(context);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            label.setTypeface(AndroidUtilities.bold());
+            label.setTextColor(Color.WHITE);
+            label.setSingleLine(true);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            label.setMaxWidth(dp(200));
+            label.setPadding(dp(12), dp(6), dp(12), dp(6));
+            final GradientDrawable pill = new GradientDrawable();
+            pill.setCornerRadius(dp(16));
+            pill.setColor(0xCC000000);
+            label.setBackground(pill);
+            label.setText((String) v.getTag());
+            label.setAlpha(0f);
+            labels.add(label);
+            addView(label, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
     }
 
     private static TLObject peer(MessagesController controller, long id) {
@@ -429,21 +436,21 @@ public class KatChatSwitcher extends FrameLayout {
             // (only inside the column: not under the status bar nor over the bottom)
             final float y = v.getY();
             v.setVisibility(y < top() - dp(SIZE) / 2f || y + dp(SIZE) / 2f > bottom() + dp(SIZE) ? INVISIBLE : VISIBLE);
+            final TextView label = labels.get(i);
+            final int lw = label.getMeasuredWidth(), lh = label.getMeasuredHeight();
+            final int lr = left - dp(LABEL_GAP), lt = Math.round(topY + dp(SIZE) / 2f - lh / 2f);
+            label.layout(lr - lw, lt, lr, lt + lh);
+            label.setVisibility(v.getVisibility());
         }
-        placeLabel();
     }
 
-    private void placeLabel() {
-        if (hovered < 0 || hovered >= items.size()) {
-            label.animate().alpha(0f).setDuration(120).start();
-            return;
+    /** The name under the finger brightens and moves left with its chat, which grows (see updateHover). */
+    private void updateLabels() {
+        for (int i = 0; i < labels.size(); i++) {
+            final boolean on = i == hovered;
+            labels.get(i).animate().alpha(on ? 1f : LABEL_IDLE).translationX(on ? -(dp(SIZE) * 0.15f + dp(10)) : 0)
+                .setStartDelay(0).setDuration(140).start();
         }
-        final View v = items.get(hovered);
-        label.setText((String) v.getTag());
-        label.measure(MeasureSpec.makeMeasureSpec(dp(220), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        label.setX(columnCenterX() - dp(SIZE) * 0.7f - dp(12) - label.getMeasuredWidth());
-        label.setY(v.getY() + dp(SIZE) / 2f - label.getMeasuredHeight() / 2f);
-        label.animate().alpha(1f).setDuration(120).start();
     }
 
     /** Behind the column, the screen as it was, blurred and a bit darker (as the options of a swiped message). */
@@ -482,6 +489,11 @@ public class KatChatSwitcher extends FrameLayout {
             v.setTranslationX(dp(40));
             v.animate().alpha(1f).scaleX(1f).scaleY(1f).translationX(0).setStartDelay(APPEAR_DELAY + Math.min(i, 12) * 14L).setDuration(200)
                 .setInterpolator(CubicBezierInterpolator.EASE_OUT_BACK).start();
+            final View label = labels.get(i);
+            label.setAlpha(0f);
+            label.setTranslationX(dp(40));
+            label.animate().alpha(LABEL_IDLE).translationX(0).setStartDelay(APPEAR_DELAY + Math.min(i, 12) * 14L).setDuration(200)
+                .setInterpolator(CubicBezierInterpolator.EASE_OUT).start();
         }
     }
 
@@ -522,7 +534,7 @@ public class KatChatSwitcher extends FrameLayout {
                 } catch (Exception ignore) {
                 }
             }
-            placeLabel();
+            updateLabels();
         } else if (hovered < 0 && SystemClock.elapsedRealtime() - shownAt < ARM_DELAY) {
             // (not armed yet: looks again when it is, even if the finger stays still)
             removeCallbacks(rearm);

@@ -2469,6 +2469,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (nameString instanceof String) {
                 nameString = ((String) nameString).replace('\n', ' ');
             }
+            // Kat: a padlock before the name of a locked chat
+            if (currentDialogFolderId == 0 && nameString != null && org.telegram.messenger.KatChatLock.isLocked(currentAccount, currentDialogId)) {
+                final SpannableStringBuilder locked = new SpannableStringBuilder("L ");
+                final ColoredImageSpan lock = new ColoredImageSpan(R.drawable.list_secret);
+                locked.setSpan(lock, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                nameString = locked.append(nameString);
+            }
             CharSequence nameStringFinal = nameString;
             if (nameLayoutEllipsizeByGradient) {
                 nameLayoutFits = nameStringFinal.length() == TextUtils.ellipsize(nameStringFinal, Theme.dialogs_namePaint[paintIndex], ellipsizeWidth, TextUtils.TruncateAt.END).length();
@@ -2767,6 +2774,21 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
             buttonTop -= dp(isForumCell() ? 10 : 12);
         }
+        // Kat: a locked chat shows its last message only under a spoiler (plain text: no emoji pictures, and no photos)
+        if (currentDialogFolderId == 0 && messageString != null && messageString.length() > 0 && org.telegram.messenger.KatChatLock.isLocked(currentAccount, currentDialogId)) {
+            final SpannableStringBuilder hidden = new SpannableStringBuilder(messageString.toString());
+            final TextStyleSpan.TextStyleRun run = new TextStyleSpan.TextStyleRun();
+            run.flags |= TextStyleSpan.FLAG_STYLE_SPOILER;
+            hidden.setSpan(new TextStyleSpan(run), 0, hidden.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            messageString = hidden;
+            if (messageNameString != null) {
+                final SpannableStringBuilder name = new SpannableStringBuilder(messageNameString.toString());
+                name.setSpan(new TextStyleSpan(run), 0, name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                messageNameString = name;
+            }
+            thumbsCount = 0;
+            drawReactionMention = false;
+        }
         if (isForumCell()) {
             messageTop = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 34 : 39);
             for (int i = 0; i < thumbImage.length; ++i) {
@@ -2881,6 +2903,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             spoilersPool.addAll(spoilers);
             spoilers.clear();
             SpoilerEffect.addSpoilers(this, messageLayout, -2, -2, spoilersPool, spoilers);
+            if (currentDialogFolderId == 0 && org.telegram.messenger.KatChatLock.isLocked(currentAccount, currentDialogId)) {
+                // Kat: the spoiler of a locked chat always moves, as the one of one's own number
+                for (SpoilerEffect eff : spoilers) eff.alwaysAnimate = true;
+            }
         } catch (Exception e) {
             messageLayout = null;
             FileLog.e(e);

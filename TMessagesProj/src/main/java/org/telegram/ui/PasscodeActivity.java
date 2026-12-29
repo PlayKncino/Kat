@@ -99,14 +99,17 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     public final static int TYPE_MANAGE_CODE_SETTINGS = 0,
             TYPE_SETUP_CODE = 1,
             TYPE_ENTER_CODE_TO_MANAGE_SETTINGS = 2,
-            TYPE_ENTER_CODE_TO_GRAM_WALLET = 3;
+            TYPE_ENTER_CODE_TO_GRAM_WALLET = 3,
+            /** Kat: the code of the locked chats, to open one */
+            TYPE_ENTER_CODE_TO_OPEN_CHAT = 4;
 
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({
             TYPE_MANAGE_CODE_SETTINGS,
             TYPE_SETUP_CODE,
             TYPE_ENTER_CODE_TO_MANAGE_SETTINGS,
-            TYPE_ENTER_CODE_TO_GRAM_WALLET
+            TYPE_ENTER_CODE_TO_GRAM_WALLET,
+            TYPE_ENTER_CODE_TO_OPEN_CHAT
     })
     public @interface PasscodeActivityType {}
 
@@ -176,6 +179,101 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         this.type = type;
     }
 
+    // ---------- Kat: the same screens for the code of the locked chats (KatChatLock), apart from the app's ----------
+
+    private boolean chatLock;
+    private boolean unlockedOk;
+    private Utilities.Callback<PasscodeActivity> onUnlocked;
+    private Runnable onCancelled;
+
+    public static PasscodeActivity forChatLock(@PasscodeActivityType int type) {
+        final PasscodeActivity f = new PasscodeActivity(type);
+        f.chatLock = true;
+        return f;
+    }
+
+    /** Kat Settings > Locked chats: the settings, after the code if there is one, or creating it. */
+    public static BaseFragment determineChatLockFragment() {
+        return forChatLock(org.telegram.messenger.KatChatLock.hasPasscode() ? TYPE_ENTER_CODE_TO_MANAGE_SETTINGS : TYPE_SETUP_CODE);
+    }
+
+    /** Right code to open a locked chat: given this screen, to replace it with the chat. */
+    public PasscodeActivity setOnUnlocked(Utilities.Callback<PasscodeActivity> onUnlocked) {
+        this.onUnlocked = onUnlocked;
+        return this;
+    }
+
+    /** Closed without the right code. */
+    public PasscodeActivity setOnCancelled(Runnable onCancelled) {
+        this.onCancelled = onCancelled;
+        return this;
+    }
+
+    private PasscodeActivity child(@PasscodeActivityType int type) {
+        return chatLock ? forChatLock(type) : new PasscodeActivity(type);
+    }
+
+    private boolean noPasscode() {
+        return chatLock ? !org.telegram.messenger.KatChatLock.hasPasscode() : SharedConfig.passcodeHash.isEmpty();
+    }
+
+    private int storedType() {
+        return chatLock ? org.telegram.messenger.KatChatLock.getType() : SharedConfig.passcodeType;
+    }
+
+    private int autoLockIn() {
+        return chatLock ? org.telegram.messenger.KatChatLock.getAutoLockIn() : SharedConfig.autoLockIn;
+    }
+
+    private void setAutoLockIn(int seconds) {
+        if (chatLock) {
+            org.telegram.messenger.KatChatLock.setAutoLockIn(seconds);
+        } else {
+            SharedConfig.autoLockIn = seconds;
+        }
+    }
+
+    private boolean useFingerprint() {
+        return chatLock ? org.telegram.messenger.KatChatLock.useFingerprint() : SharedConfig.useFingerprintLock;
+    }
+
+    private boolean isEnterType() {
+        return type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET || type == TYPE_ENTER_CODE_TO_OPEN_CHAT;
+    }
+
+    /** With the fingerprint on, it is asked for as soon as the screen opens (the code stays for who prefers it). */
+    private void askFingerprint() {
+        if (!chatLock || type != TYPE_ENTER_CODE_TO_OPEN_CHAT || !useFingerprint() || Build.VERSION.SDK_INT < 23 || getParentActivity() == null) return;
+        try {
+            if (BiometricManager.from(getParentActivity()).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) return;
+            final androidx.biometric.BiometricPrompt prompt = new androidx.biometric.BiometricPrompt(LaunchActivity.instance,
+                androidx.core.content.ContextCompat.getMainExecutor(getParentActivity()), new androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(@NonNull androidx.biometric.BiometricPrompt.AuthenticationResult result) {
+                        org.telegram.messenger.KatChatLock.unlockByFingerprint();
+                        unlocked();
+                    }
+                });
+            prompt.authenticate(new androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                .setTitle(LocaleController.getString(R.string.KatChatLockUnlock))
+                .setNegativeButtonText(LocaleController.getString(storedType() == SharedConfig.PASSCODE_TYPE_PIN ? R.string.UsePIN : R.string.KatChatLockUsePassword))
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .build());
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void unlocked() {
+        if (unlockedOk || isFinished) return;
+        unlockedOk = true;
+        if (onUnlocked != null) {
+            onUnlocked.run(this);
+        } else {
+            finishFragment();
+        }
+    }
+
     @Override
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
@@ -193,6 +291,11 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetPasscode);
         }
         AndroidUtilities.removeAdjustResize(getParentActivity(), classGuid);
+        if (type == TYPE_ENTER_CODE_TO_OPEN_CHAT && !unlockedOk && onCancelled != null) {
+            final Runnable r = onCancelled;
+            onCancelled = null;
+            AndroidUtilities.runOnUIThread(r);
+        }
     }
 
     @Override
@@ -287,7 +390,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         switch (type) {
             case TYPE_MANAGE_CODE_SETTINGS: {
                 setHasOwnBackground(true);
-                simpleActionBar.setTitle(LocaleController.getString(R.string.Passcode));
+                simpleActionBar.setTitle(LocaleController.getString(chatLock ? R.string.KatChatLock : R.string.Passcode));
                 frameLayout.setTag(Theme.key_windowBackgroundGray);
                 listView = new RecyclerListView(context);
                 listView.setSections();
@@ -310,9 +413,14 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     if (position == disablePasscodeRow) {
                         AlertDialog alertDialog = new AlertDialog.Builder(getParentActivity())
                                 .setTitle(LocaleController.getString(R.string.DisablePasscode))
-                                .setMessage(LocaleController.getString(R.string.DisablePasscodeConfirmMessage))
+                                .setMessage(LocaleController.getString(chatLock ? R.string.KatChatLockDisableInfo : R.string.DisablePasscodeConfirmMessage))
                                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                                 .setPositiveButton(LocaleController.getString(R.string.DisablePasscodeTurnOff), (dialog, which) -> {
+                                    if (chatLock) {
+                                        org.telegram.messenger.KatChatLock.disable();
+                                        finishFragment();
+                                        return;
+                                    }
                                     SharedConfig.passcodeHash = "";
                                     SharedConfig.appLocked = false;
                                     SharedConfig.saveConfig();
@@ -332,7 +440,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         alertDialog.show();
                         ThemeBind.textColor((TextView)alertDialog.getButton(Dialog.BUTTON_POSITIVE), Theme.key_text_RedBold);
                     } else if (position == changePasscodeRow) {
-                        presentFragment(new PasscodeActivity(TYPE_SETUP_CODE));
+                        presentFragment(child(TYPE_SETUP_CODE));
                     } else if (position == autoLockRow) {
                         if (getParentActivity() == null) {
                             return;
@@ -342,20 +450,21 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         final NumberPicker numberPicker = new NumberPicker(getParentActivity());
                         numberPicker.setMinValue(0);
                         numberPicker.setMaxValue(4);
-                        if (SharedConfig.autoLockIn == 0) {
+                        final int lockIn = autoLockIn();
+                        if (lockIn == 0) {
                             numberPicker.setValue(0);
-                        } else if (SharedConfig.autoLockIn == 60) {
+                        } else if (lockIn == 60) {
                             numberPicker.setValue(1);
-                        } else if (SharedConfig.autoLockIn == 60 * 5) {
+                        } else if (lockIn == 60 * 5) {
                             numberPicker.setValue(2);
-                        } else if (SharedConfig.autoLockIn == 60 * 60) {
+                        } else if (lockIn == 60 * 60) {
                             numberPicker.setValue(3);
-                        } else if (SharedConfig.autoLockIn == 60 * 60 * 5) {
+                        } else if (lockIn == 60 * 60 * 5) {
                             numberPicker.setValue(4);
                         }
                         numberPicker.setFormatter(value -> {
                             if (value == 0) {
-                                return LocaleController.getString(R.string.AutoLockDisabled);
+                                return LocaleController.getString(chatLock ? R.string.KatChatLockAtOnce : R.string.AutoLockDisabled);
                             } else if (value == 1) {
                                 return LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Minutes", 1));
                             } else if (value == 2) {
@@ -371,20 +480,23 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         builder.setNegativeButton(LocaleController.getString(R.string.Done), (dialog, which) -> {
                             which = numberPicker.getValue();
                             if (which == 0) {
-                                SharedConfig.autoLockIn = 0;
+                                setAutoLockIn(0);
                             } else if (which == 1) {
-                                SharedConfig.autoLockIn = 60;
+                                setAutoLockIn(60);
                             } else if (which == 2) {
-                                SharedConfig.autoLockIn = 60 * 5;
+                                setAutoLockIn(60 * 5);
                             } else if (which == 3) {
-                                SharedConfig.autoLockIn = 60 * 60;
+                                setAutoLockIn(60 * 60);
                             } else if (which == 4) {
-                                SharedConfig.autoLockIn = 60 * 60 * 5;
+                                setAutoLockIn(60 * 60 * 5);
                             }
                             listAdapter.notifyItemChanged(position);
                             UserConfig.getInstance(currentAccount).saveConfig(false);
                         });
                         showDialog(builder.create());
+                    } else if (position == fingerprintRow && chatLock) {
+                        org.telegram.messenger.KatChatLock.setUseFingerprint(!org.telegram.messenger.KatChatLock.useFingerprint());
+                        ((TextCheckCell) view).setChecked(org.telegram.messenger.KatChatLock.useFingerprint());
                     } else if (position == fingerprintRow) {
                         SharedConfig.useFingerprintLock = !SharedConfig.useFingerprintLock;
                         UserConfig.getInstance(currentAccount).saveConfig(false);
@@ -415,7 +527,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             }
             case TYPE_SETUP_CODE:
             case TYPE_ENTER_CODE_TO_MANAGE_SETTINGS:
-            case TYPE_ENTER_CODE_TO_GRAM_WALLET: {
+            case TYPE_ENTER_CODE_TO_GRAM_WALLET:
+            case TYPE_ENTER_CODE_TO_OPEN_CHAT: {
                 if (actionBar != null) {
                     ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite);
 
@@ -476,7 +589,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
                 titleTextView.setTypeface(AndroidUtilities.bold());
                 if (type == TYPE_SETUP_CODE) {
-                    if (!SharedConfig.passcodeHash.isEmpty()) {
+                    if (!noPasscode()) {
                         titleTextView.setText(LocaleController.getString(R.string.EnterNewPasscode));
                     } else {
                         titleTextView.setText(LocaleController.getString(R.string.CreatePasscode));
@@ -508,7 +621,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 forgotPasswordButton.setGravity((isPassword() ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL) | Gravity.CENTER_VERTICAL);
 
                 forgotPasswordButton.setOnClickListener(v -> AlertsCreator.createForgotPasscodeDialog(context).show());
-                forgotPasswordButton.setVisibility(type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS ? View.VISIBLE : View.GONE);
+                forgotPasswordButton.setVisibility(type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_OPEN_CHAT ? View.VISIBLE : View.GONE);
                 forgotPasswordButton.setText(LocaleController.getString(R.string.ForgotPasscode));
                 frameLayout.addView(forgotPasswordButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 16));
                 VerticalPositionAutoAnimator.attach(forgotPasswordButton);
@@ -695,7 +808,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         } else {
                             processDone();
                         }
-                    } else if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS) {
+                    } else if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_OPEN_CHAT) {
                         processDone();
                     }
                 });
@@ -872,7 +985,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
         autoLockRow = rowCount++;
         autoLockDetailRow = rowCount++;
 
-        if (getMessagesController().config.walletAvailable.get()) {
+        if (!chatLock && getMessagesController().config.walletAvailable.get()) {
             walletHeaderRow = rowCount++;
             walletPasscodeRow = rowCount++;
             if (GramWalletStorage.deviceHasFingerprint(ApplicationLoader.applicationContext)) {
@@ -881,9 +994,13 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             walletInfoRow = rowCount++;
         }
 
-        captureHeaderRow = rowCount++;
-        captureRow = rowCount++;
-        captureDetailRow = rowCount++;
+        if (chatLock) {
+            captureHeaderRow = captureRow = captureDetailRow = -1;
+        } else {
+            captureHeaderRow = rowCount++;
+            captureRow = rowCount++;
+            captureDetailRow = rowCount++;
+        }
         disablePasscodeRow = rowCount++;
     }
 
@@ -891,6 +1008,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
         if (isOpen && type != TYPE_MANAGE_CODE_SETTINGS) {
             showKeyboard();
+            askFingerprint();
         }
     }
 
@@ -908,21 +1026,25 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
     private void updateFields() {
         String text;
-        if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS) {
+        if (type == TYPE_ENTER_CODE_TO_OPEN_CHAT) {
+            text = LocaleController.getString(R.string.KatChatLockEnterInfo);
+        } else if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS) {
             text = LocaleController.getString(R.string.EnterYourPasscodeInfo);
         } else if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
             text = LocaleController.getString(R.string.WalletAuthorizeTransactionPasscode);
         } else if (passcodeSetStep == 0) {
-            text = LocaleController.getString(currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN ? R.string.CreatePasscodeInfoPIN : R.string.CreatePasscodeInfoPassword);
+            text = LocaleController.getString(currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN ? (chatLock ? R.string.KatChatLockCreatePin : R.string.CreatePasscodeInfoPIN) : (chatLock ? R.string.KatChatLockCreatePassword : R.string.CreatePasscodeInfoPassword));
         } else text = descriptionTextSwitcher.getCurrentView().getText().toString();
 
         boolean animate = !(descriptionTextSwitcher.getCurrentView().getText().equals(text) || TextUtils.isEmpty(descriptionTextSwitcher.getCurrentView().getText()));
-        if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS) {
+        if (type == TYPE_ENTER_CODE_TO_OPEN_CHAT) {
+            descriptionTextSwitcher.setText(text, animate);
+        } else if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS) {
             descriptionTextSwitcher.setText(LocaleController.getString(R.string.EnterYourPasscodeInfo), animate);
         } else if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
             descriptionTextSwitcher.setText(LocaleController.getString(R.string.WalletAuthorizeTransactionPasscode));
         } else if (passcodeSetStep == 0) {
-            descriptionTextSwitcher.setText(LocaleController.getString(currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN ? R.string.CreatePasscodeInfoPIN : R.string.CreatePasscodeInfoPassword), animate);
+            descriptionTextSwitcher.setText(LocaleController.getString(currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN ? (chatLock ? R.string.KatChatLockCreatePin : R.string.CreatePasscodeInfoPIN) : (chatLock ? R.string.KatChatLockCreatePassword : R.string.CreatePasscodeInfoPassword)), animate);
         }
         if (isPinCode()) {
             AndroidUtilities.updateViewVisibilityAnimated(codeFieldContainer, true, 1f, animate);
@@ -975,12 +1097,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
 
     private boolean isPinCode() {
         return type == TYPE_SETUP_CODE && currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN ||
-                (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET) && SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN;
+                isEnterType() && storedType() == SharedConfig.PASSCODE_TYPE_PIN;
     }
 
     private boolean isPassword() {
         return type == TYPE_SETUP_CODE && currentPasswordType == SharedConfig.PASSCODE_TYPE_PASSWORD ||
-                (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET) && SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD;
+                isEnterType() && storedType() == SharedConfig.PASSCODE_TYPE_PASSWORD;
     }
 
     private void processDone() {
@@ -1009,8 +1131,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 return;
             }
 
-            boolean isFirst = SharedConfig.passcodeHash.isEmpty();
-            try {
+            boolean isFirst = noPasscode();
+            if (chatLock) {
+                org.telegram.messenger.KatChatLock.setPasscode(firstPassword, currentPasswordType);
+            } else try {
                 SharedConfig.passcodeSalt = new byte[16];
                 Utilities.random.nextBytes(SharedConfig.passcodeSalt);
                 byte[] passcodeBytes = firstPassword.getBytes(StandardCharsets.UTF_8);
@@ -1022,9 +1146,11 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             } catch (Exception e) {
                 FileLog.e(e);
             }
-            SharedConfig.allowScreenCapture = true;
-            SharedConfig.passcodeType = currentPasswordType;
-            SharedConfig.saveConfig();
+            if (!chatLock) {
+                SharedConfig.allowScreenCapture = true;
+                SharedConfig.passcodeType = currentPasswordType;
+                SharedConfig.saveConfig();
+            }
 
             passwordEditText.clearFocus();
             AndroidUtilities.hideKeyboard(passwordEditText);
@@ -1035,9 +1161,14 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             keyboardView.setEditText(null);
 
             animateSuccessAnimation(() -> {
-                getMediaDataController().buildShortcuts();
+                if (!chatLock) getMediaDataController().buildShortcuts();
                 if (isFirst) {
-                    presentFragment(new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS), true);
+                    if (chatLock && openedSettings != null) {
+                        // (the chat that asked for the code is locked before its settings show how many there are)
+                        openedSettings.run();
+                        openedSettings = null;
+                    }
+                    presentFragment(child(TYPE_MANAGE_CODE_SETTINGS), true);
                     if (openedSettings != null) {
                         AndroidUtilities.runOnUIThread(openedSettings);
                         openedSettings = null;
@@ -1045,11 +1176,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 } else {
                     finishFragment();
                 }
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetPasscode);
+                if (!chatLock) NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetPasscode);
             });
-        } else if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
-            if (SharedConfig.passcodeRetryInMs > 0) {
-                int value = Math.max(1, (int) Math.ceil(SharedConfig.passcodeRetryInMs / 1000.0));
+        } else if (isEnterType()) {
+            final long retryIn = chatLock ? org.telegram.messenger.KatChatLock.retryInMs() : SharedConfig.passcodeRetryInMs;
+            if (retryIn > 0) {
+                int value = Math.max(1, (int) Math.ceil(retryIn / 1000.0));
                 Toast.makeText(getParentActivity(), LocaleController.formatString("TooManyTries", R.string.TooManyTries, LocaleController.formatPluralString("Seconds", value)), Toast.LENGTH_SHORT).show();
 
                 for (CodeNumberField f : codeFieldContainer.codeField) {
@@ -1062,8 +1194,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 onPasscodeError();
                 return;
             }
-            if (!SharedConfig.checkPasscode(password)) {
-                SharedConfig.increaseBadPasscodeTries();
+            if (chatLock ? !org.telegram.messenger.KatChatLock.check(password) : !SharedConfig.checkPasscode(password)) {
+                if (!chatLock) SharedConfig.increaseBadPasscodeTries();
                 passwordEditText.setText("");
                 for (CodeNumberField f : codeFieldContainer.codeField) {
                     f.setText("");
@@ -1074,8 +1206,10 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 onPasscodeError();
                 return;
             }
-            SharedConfig.badPasscodeTries = 0;
-            SharedConfig.saveConfig();
+            if (!chatLock) {
+                SharedConfig.badPasscodeTries = 0;
+                SharedConfig.saveConfig();
+            }
 
             passwordEditText.clearFocus();
             AndroidUtilities.hideKeyboard(passwordEditText);
@@ -1085,7 +1219,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             }
             keyboardView.setEditText(null);
 
-            if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
+            if (type == TYPE_ENTER_CODE_TO_OPEN_CHAT) {
+                animateSuccessAnimation(this::unlocked);
+            } else if (type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
                 animateSuccessAnimation(() -> {
                     if (enteredCode != null) {
                         AndroidUtilities.runOnUIThread(enteredCode);
@@ -1095,7 +1231,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 });
             } else {
                 animateSuccessAnimation(() -> {
-                    presentFragment(new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS), true);
+                    presentFragment(child(TYPE_MANAGE_CODE_SETTINGS), true);
                     if (openedSettings != null) {
                         AndroidUtilities.runOnUIThread(openedSettings);
                         openedSettings = null;
@@ -1196,7 +1332,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 case VIEW_TYPE_CHECK: {
                     TextCheckCell textCell = (TextCheckCell) holder.itemView;
                     if (position == fingerprintRow) {
-                        textCell.setTextAndCheck(LocaleController.getString(R.string.UnlockFingerprint), SharedConfig.useFingerprintLock, false);
+                        textCell.setTextAndCheck(LocaleController.getString(R.string.UnlockFingerprint), useFingerprint(), false);
                     } else if (position == captureRow) {
                         textCell.setTextAndCheck(LocaleController.getString(R.string.ScreenCaptureShowContent), SharedConfig.allowScreenCapture, false);
                     } else if (position == walletFingerprintRow) {
@@ -1210,7 +1346,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                     if (position == changePasscodeRow) {
                         textCell.setText(LocaleController.getString(R.string.ChangePasscode), true);
-                        if (SharedConfig.passcodeHash.isEmpty()) {
+                        if (noPasscode()) {
                             textCell.setTag(Theme.key_windowBackgroundWhiteGrayText7);
                             ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteGrayText7);
                         } else {
@@ -1219,14 +1355,15 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                         }
                     } else if (position == autoLockRow) {
                         String val;
-                        if (SharedConfig.autoLockIn == 0) {
-                            val = LocaleController.formatString("AutoLockDisabled", R.string.AutoLockDisabled);
-                        } else if (SharedConfig.autoLockIn < 60 * 60) {
-                            val = LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Minutes", SharedConfig.autoLockIn / 60));
-                        } else if (SharedConfig.autoLockIn < 60 * 60 * 24) {
-                            val = LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Hours", (int) Math.ceil(SharedConfig.autoLockIn / 60.0f / 60)));
+                        final int lockIn = autoLockIn();
+                        if (lockIn == 0) {
+                            val = chatLock ? LocaleController.getString(R.string.KatChatLockAtOnce) : LocaleController.formatString("AutoLockDisabled", R.string.AutoLockDisabled);
+                        } else if (lockIn < 60 * 60) {
+                            val = LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Minutes", lockIn / 60));
+                        } else if (lockIn < 60 * 60 * 24) {
+                            val = LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Hours", (int) Math.ceil(lockIn / 60.0f / 60)));
                         } else {
-                            val = LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Days", (int) Math.ceil(SharedConfig.autoLockIn / 60.0f / 60 / 24)));
+                            val = LocaleController.formatString("AutoLockInTime", R.string.AutoLockInTime, LocaleController.formatPluralString("Days", (int) Math.ceil(lockIn / 60.0f / 60 / 24)));
                         }
                         textCell.setTextAndValue(LocaleController.getString(R.string.AutoLock), val, true);
                         textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
@@ -1257,11 +1394,11 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 case VIEW_TYPE_INFO: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == hintRow) {
-                        cell.setText(LocaleController.getString(R.string.PasscodeScreenHint));
+                        cell.setText(chatLock ? LocaleController.formatString(R.string.KatChatLockHint, org.telegram.messenger.KatChatLock.lockedCount()) : LocaleController.getString(R.string.PasscodeScreenHint));
                         cell.setBackground(null);
                         cell.getTextView().setGravity(Gravity.CENTER_HORIZONTAL);
                     } else if (position == autoLockDetailRow) {
-                        cell.setText(LocaleController.getString(R.string.AutoLockInfo));
+                        cell.setText(LocaleController.getString(chatLock ? R.string.KatChatLockAutoInfo : R.string.AutoLockInfo));
                         cell.getTextView().setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
                     } else if (position == walletInfoRow) {
                         cell.setText(LocaleController.getString(R.string.WalletLockInfo));

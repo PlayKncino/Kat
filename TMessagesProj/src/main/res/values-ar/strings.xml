@@ -1557,4 +1557,20 @@
     <string name="KatStickerPackFull">هذه الحزمة ممتلئة: الحد الأقصى 120 ملصقًا.</string>
     <string name="KatStickerPackOpen">عرض</string>
     <string name="KatStickerSaved">تم الحفظ في **التنزيلات**</string>
+    <string name="KatChatLock">الدردشات المقفلة</string>
+    <string name="KatChatLockInfo">اقفل الدردشات برمز، مثل رمز قفل التطبيق، ولكن فقط الدردشات التي تختارها. لقفل دردشة، افتحها واضغط ⋮ &gt; قفل الدردشة.</string>
+    <string name="KatChatLockHint">الدردشات المقفلة (%1$d) لا تُفتح إلا بهذا الرمز. لقفل دردشة أو فتحها، افتحها واضغط ⋮.</string>
+    <string name="KatChatLockAutoInfo">بعد هذه المدة بعيدًا عن الدردشات المقفلة (أو عن التطبيق)، يُطلب الرمز مرة أخرى.</string>
+    <string name="KatChatLockAtOnce">عند مغادرة الدردشة</string>
+    <string name="KatChatLockDisableInfo">إزالة الرمز؟ سيتم فتح جميع الدردشات المقفلة.</string>
+    <string name="KatChatLockEnterInfo">أدخل الرمز لفتح هذه الدردشة المقفلة.</string>
+    <string name="KatChatLockUnlock">فتح قفل الدردشة</string>
+    <string name="KatChatLockUsePassword">استخدام كلمة المرور</string>
+    <string name="KatChatLockLock">قفل الدردشة</string>
+    <string name="KatChatLockUnlockChat">إزالة القفل</string>
+    <string name="KatChatLockLocked">تم قفل الدردشة: سيُطلب الرمز لفتحها.</string>
+    <string name="KatChatLockUnlocked">لم تعد الدردشة مقفلة.</string>
+    <string name="KatChatLockLockedChat">دردشة مقفلة</string>
+    <string name="KatChatLockCreatePin">أدخل الأرقام الأربعة التي ستستخدمها لفتح الدردشات المقفلة.</string>
+    <string name="KatChatLockCreatePassword">أدخل كلمة المرور التي ستستخدمها لفتح الدردشات المقفلة.</string>
 </resources>

@@ -77,6 +77,7 @@ public class KatSettingsActivity extends UniversalFragment {
     private static final int ID_SWIPE_UP = 60;
     private static final int ID_SWIPE_DOWN = 61;
     private static final int ID_POLICIES = 62;
+    private static final int ID_CHAT_LOCK = 64;
 
 
     private static final int REQUEST_IMPORT = 7301;
@@ -93,6 +94,15 @@ public class KatSettingsActivity extends UniversalFragment {
         listView.setSections();
         listView.setSectionsDrawBackground(true);
         return fragmentView;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // (back from Locked chats: on or off)
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(false);
+        }
     }
 
     @Override
@@ -139,6 +149,9 @@ public class KatSettingsActivity extends UniversalFragment {
         items.add(UItem.asRadio(ID_CAMERA_REAR, getString(R.string.KatRoundCameraRear)).setChecked(KatConfig.getRoundCamera() == KatConfig.ROUND_CAMERA_REAR));
         items.add(UItem.asRadio(ID_CAMERA_LAST, getString(R.string.KatRoundCameraLast)).setChecked(KatConfig.getRoundCamera() == KatConfig.ROUND_CAMERA_LAST));
         items.add(UItem.asShadow(getString(R.string.KatRoundCameraInfo)));
+        items.add(UItem.asButton(ID_CHAT_LOCK, R.drawable.msg_permissions, getString(R.string.KatChatLock),
+            getString(org.telegram.messenger.KatChatLock.hasPasscode() ? R.string.PasswordOn : R.string.PasswordOff)));
+        items.add(UItem.asShadow(getString(R.string.KatChatLockInfo)));
         items.add(UItem.asHeader(getString(R.string.KatSettingsChats)));
         items.add(UItem.asCheck(ID_NEXT_CHAT, getString(R.string.KatPullToNextChat)).setChecked(KatConfig.isPullToNextChat()));
         items.add(UItem.asShadow(getString(R.string.KatPullToNextChatInfo)));
@@ -323,6 +336,9 @@ public class KatSettingsActivity extends UniversalFragment {
                 return;
             case ID_POLICIES:
                 presentFragment(new KatPoliciesActivity());
+                return;
+            case ID_CHAT_LOCK:
+                presentFragment(PasscodeActivity.determineChatLockFragment());
                 return;
             default:
                 return;

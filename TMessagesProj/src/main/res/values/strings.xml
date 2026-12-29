@@ -12490,4 +12490,20 @@
     <string name="AdsInfoCompactLaunchTitle">Easy to Launch</string>
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
+    <string name="KatChatLock">Locked chats</string>
+    <string name="KatChatLockInfo">Lock chats with a code, like the app\'s passcode lock, but only the chats you choose. To lock a chat, open it and tap ⋮ &gt; Lock chat.</string>
+    <string name="KatChatLockHint">Locked chats (%1$d) only open with this code. To lock or unlock a chat, open it and tap ⋮.</string>
+    <string name="KatChatLockAutoInfo">After this time away from the locked chats (or from the app), the code is asked for again.</string>
+    <string name="KatChatLockAtOnce">When leaving the chat</string>
+    <string name="KatChatLockDisableInfo">Remove the code? All locked chats will be unlocked.</string>
+    <string name="KatChatLockEnterInfo">Enter the code to open this locked chat.</string>
+    <string name="KatChatLockUnlock">Unlock chat</string>
+    <string name="KatChatLockUsePassword">Use password</string>
+    <string name="KatChatLockLock">Lock chat</string>
+    <string name="KatChatLockUnlockChat">Remove lock</string>
+    <string name="KatChatLockLocked">Chat locked: it will ask for the code to open.</string>
+    <string name="KatChatLockUnlocked">The chat is no longer locked.</string>
+    <string name="KatChatLockLockedChat">Locked chat</string>
+    <string name="KatChatLockCreatePin">Enter the 4 digits you will use to open the locked chats.</string>
+    <string name="KatChatLockCreatePassword">Enter the password you will use to open the locked chats.</string>
 </resources>

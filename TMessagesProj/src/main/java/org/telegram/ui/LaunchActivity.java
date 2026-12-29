@@ -6943,6 +6943,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onPause() {
         super.onPause();
+        org.telegram.messenger.KatChatLock.onAppPause();
         isResumed = false;
         WidgetMedia.onAppPaused(true);
         PipCoordinator.getInstance().onActivityPause(this);
@@ -7259,6 +7260,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onResume() {
+        org.telegram.messenger.KatChatLock.onAppResume();
         super.onResume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;

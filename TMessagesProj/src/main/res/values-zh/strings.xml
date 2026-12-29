@@ -320,4 +320,20 @@
     <string name="KatStickerPackFull">此贴纸包已满：最多 120 张贴纸。</string>
     <string name="KatStickerPackOpen">查看</string>
     <string name="KatStickerSaved">已保存到**下载**</string>
+    <string name="KatChatLock">锁定的聊天</string>
+    <string name="KatChatLockInfo">用密码锁定聊天，就像应用的密码锁，但只锁你选择的聊天。要锁定聊天，请打开它并点按 ⋮ &gt; 锁定聊天。</string>
+    <string name="KatChatLockHint">锁定的聊天（%1$d）只能用此密码打开。要锁定或解锁聊天，请打开它并点按 ⋮。</string>
+    <string name="KatChatLockAutoInfo">离开锁定的聊天（或应用）超过此时间后，会再次要求输入密码。</string>
+    <string name="KatChatLockAtOnce">离开聊天时</string>
+    <string name="KatChatLockDisableInfo">移除密码？所有锁定的聊天都将解锁。</string>
+    <string name="KatChatLockEnterInfo">输入密码以打开此锁定的聊天。</string>
+    <string name="KatChatLockUnlock">解锁聊天</string>
+    <string name="KatChatLockUsePassword">使用密码</string>
+    <string name="KatChatLockLock">锁定聊天</string>
+    <string name="KatChatLockUnlockChat">取消锁定</string>
+    <string name="KatChatLockLocked">聊天已锁定：打开时需要输入密码。</string>
+    <string name="KatChatLockUnlocked">该聊天已不再锁定。</string>
+    <string name="KatChatLockLockedChat">已锁定的聊天</string>
+    <string name="KatChatLockCreatePin">输入用于打开锁定聊天的 4 位数字。</string>
+    <string name="KatChatLockCreatePassword">输入用于打开锁定聊天的密码。</string>
 </resources>

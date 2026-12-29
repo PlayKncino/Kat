@@ -577,4 +577,20 @@
     <string name="KatStickerPackFull">Этот набор заполнен: в нём может быть не более 120 стикеров.</string>
     <string name="KatStickerPackOpen">Открыть</string>
     <string name="KatStickerSaved">Сохранено в **Загрузки**</string>
+    <string name="KatChatLock">Заблокированные чаты</string>
+    <string name="KatChatLockInfo">Блокируйте чаты кодом, как код-пароль приложения, но только выбранные чаты. Чтобы заблокировать чат, откройте его и нажмите ⋮ &gt; Заблокировать чат.</string>
+    <string name="KatChatLockHint">Заблокированные чаты (%1$d) открываются только с этим кодом. Чтобы заблокировать или разблокировать чат, откройте его и нажмите ⋮.</string>
+    <string name="KatChatLockAutoInfo">После этого времени вне заблокированных чатов (или приложения) код будет запрошен снова.</string>
+    <string name="KatChatLockAtOnce">При выходе из чата</string>
+    <string name="KatChatLockDisableInfo">Удалить код? Все заблокированные чаты будут разблокированы.</string>
+    <string name="KatChatLockEnterInfo">Введите код, чтобы открыть этот заблокированный чат.</string>
+    <string name="KatChatLockUnlock">Разблокировать чат</string>
+    <string name="KatChatLockUsePassword">Использовать пароль</string>
+    <string name="KatChatLockLock">Заблокировать чат</string>
+    <string name="KatChatLockUnlockChat">Снять блокировку</string>
+    <string name="KatChatLockLocked">Чат заблокирован: для открытия потребуется код.</string>
+    <string name="KatChatLockUnlocked">Чат больше не заблокирован.</string>
+    <string name="KatChatLockLockedChat">Заблокированный чат</string>
+    <string name="KatChatLockCreatePin">Введите 4 цифры, которыми будете открывать заблокированные чаты.</string>
+    <string name="KatChatLockCreatePassword">Введите пароль, которым будете открывать заблокированные чаты.</string>
 </resources>

@@ -1563,4 +1563,20 @@
     <string name="KatStickerPackFull">Este pacote está cheio: pode ter no máximo 120 figurinhas.</string>
     <string name="KatStickerPackOpen">Ver</string>
     <string name="KatStickerSaved">Salva em **Downloads**</string>
+    <string name="KatChatLock">Chats bloqueados</string>
+    <string name="KatChatLockInfo">Bloqueie chats com um código, como o bloqueio por senha do app, mas só os chats que você escolher. Para bloquear um chat, abra-o e toque em ⋮ &gt; Bloquear chat.</string>
+    <string name="KatChatLockHint">Os chats bloqueados (%1$d) só abrem com este código. Para bloquear ou desbloquear um chat, abra-o e toque em ⋮.</string>
+    <string name="KatChatLockAutoInfo">Depois desse tempo fora dos chats bloqueados (ou do app), o código é pedido de novo.</string>
+    <string name="KatChatLockAtOnce">Ao sair do chat</string>
+    <string name="KatChatLockDisableInfo">Remover o código? Todos os chats bloqueados serão desbloqueados.</string>
+    <string name="KatChatLockEnterInfo">Digite o código para abrir este chat bloqueado.</string>
+    <string name="KatChatLockUnlock">Desbloquear chat</string>
+    <string name="KatChatLockUsePassword">Usar senha</string>
+    <string name="KatChatLockLock">Bloquear chat</string>
+    <string name="KatChatLockUnlockChat">Remover bloqueio</string>
+    <string name="KatChatLockLocked">Chat bloqueado: o código será pedido para abri-lo.</string>
+    <string name="KatChatLockUnlocked">O chat não está mais bloqueado.</string>
+    <string name="KatChatLockLockedChat">Chat bloqueado</string>
+    <string name="KatChatLockCreatePin">Digite os 4 dígitos que você usará para abrir os chats bloqueados.</string>
+    <string name="KatChatLockCreatePassword">Digite a senha que você usará para abrir os chats bloqueados.</string>
 </resources>

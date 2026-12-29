@@ -135,6 +135,8 @@ android {
             // (-PkatPlayId keeps Play's package, for the emulator, where the account is signed in)
             if (!project.hasProperty('katPlayId')) {
                 applicationIdSuffix ".github"
+                // and its icon is the round logo as it is, not cut to the shape each phone gives its icons
+                sourceSets.afat.res.srcDirs += 'src/github/res'
             }
             ndk {
                 // -PkatAbis=arm64-v8a packages a single architecture

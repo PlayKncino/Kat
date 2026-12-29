@@ -2800,6 +2800,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        org.telegram.messenger.KatChatLock.onClosed(this);
         org.telegram.messenger.KatRoleBadges.removeListener(katProListener);
         super.onFragmentDestroy();
         if (sharedMediaLayout != null) {
@@ -10592,6 +10593,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        org.telegram.messenger.KatChatLock.checkShown(this);
         if (chatId != 0 && !isTopic) {
             // Kat: what @HeyKatAI says of this group (its Pro badge), asked at most every 30 minutes
             final TLRPC.Chat katChat = getMessagesController().getChat(chatId);

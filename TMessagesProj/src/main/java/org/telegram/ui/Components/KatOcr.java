@@ -34,6 +34,8 @@ import java.util.ArrayList;
  * phone itself, with Google's text recognition (ML Kit through Google Play services: Latin script). Like a lens: all
  * the text found is highlighted on the image itself, and it is selected and copied there. Never for chats where
  * saving is restricted (the viewer checks it).
+ * «Traducir» (the owner's request, 2026-12-30, as Lens does): each block of text, translated by Telegram (the same
+ * messages.translateText of a message's «Translate», into the language chosen there), is painted over it on the image.
  */
 public final class KatOcr {
 
@@ -81,6 +83,16 @@ public final class KatOcr {
     @SuppressLint("ViewConstructor")
     public static class Overlay extends View {
 
+        // A block of text as ML Kit found it (a paragraph): its words, and its translation once there is one.
+        private static class Block {
+            final RectF box = new RectF();
+            int first, last;
+            String text;
+            String translated;
+            android.text.StaticLayout layout;
+            float layoutW = -1, layoutH = -1;
+        }
+
         private static class Word {
             final RectF box;
             final String text;
@@ -94,6 +106,14 @@ public final class KatOcr {
         }
 
         private final ArrayList<Word> words = new ArrayList<>();
+        private final ArrayList<Block> blocks = new ArrayList<>();
+        private int translateState;   // 0: the original, 1: translating, 2: the translation shown
+        private int selBlockStart = -1, selBlockEnd = -1;   // (with the translation: the blocks selected)
+        private int tappedBlock = -1;
+        private final RectF pillRect = new RectF();
+        private final TextPaint trText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint trBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private String pillNote;   // (a short note in the button, as "couldn't translate", for a moment)
         private final Placement placement;
         private final Utilities.Callback<String> onCopy;
         private final Runnable onClose;
@@ -127,6 +147,7 @@ public final class KatOcr {
             final float minConfidence = org.telegram.messenger.KatConfig.getInt(org.telegram.messenger.KatConfig.OCR_CONFIDENCE) / 100f;
             int line = 0;
             for (Text.TextBlock block : text.getTextBlocks()) {
+                final int firstWord = words.size();
                 for (Text.Line l : block.getLines()) {
                     for (Text.Element e : l.getElements()) {
                         final Rect r = e.getBoundingBox();
@@ -138,7 +159,23 @@ public final class KatOcr {
                     }
                     line++;
                 }
+                if (words.size() > firstWord) {
+                    final Block b = new Block();
+                    b.first = firstWord;
+                    b.last = words.size() - 1;
+                    final StringBuilder sb = new StringBuilder();
+                    for (int i = b.first; i <= b.last; i++) {
+                        if (i > b.first) sb.append(' ');
+                        sb.append(words.get(i).text);
+                        if (i == b.first) b.box.set(words.get(i).box);
+                        else b.box.union(words.get(i).box);
+                    }
+                    b.text = sb.toString();
+                    blocks.add(b);
+                }
             }
+            trText.setColor(0xffffffff);
+            trBgPaint.setColor(0xff1f2226);
             dimPaint.setColor(0xff000000);
             wordPaint.setColor(0xffffffff);
             selPaint.setColor(0xff3a9bff);
@@ -174,6 +211,14 @@ public final class KatOcr {
 
         /** Opened from ⋮: all the text, selected. */
         public void selectAll() {
+            if (translateState == 2) {
+                if (blocks.isEmpty()) return;
+                selBlockStart = 0;
+                selBlockEnd = blocks.size() - 1;
+                barShown = true;
+                invalidate();
+                return;
+            }
             if (words.isEmpty()) return;
             selStart = 0;
             selEnd = words.size() - 1;
@@ -219,6 +264,16 @@ public final class KatOcr {
         }
 
         private String selectedText() {
+            if (translateState == 2) {
+                if (selBlockStart < 0) return "";
+                final StringBuilder sb = new StringBuilder();
+                for (int i = selBlockStart; i <= selBlockEnd; i++) {
+                    final Block b = blocks.get(i);
+                    if (sb.length() > 0) sb.append('\n');
+                    sb.append(b.translated != null ? b.translated : b.text);
+                }
+                return sb.toString();
+            }
             if (selStart < 0 || selEnd < selStart) return "";
             final StringBuilder sb = new StringBuilder();
             for (int i = selStart; i <= selEnd; i++) {
@@ -247,10 +302,16 @@ public final class KatOcr {
                     tapOutside = false;
                     pressedButton = 0;
                     mode = 0;
-                    if (barShown && copyRect.contains(x, y)) {
+                    tappedBlock = -1;
+                    if (!pillRect.isEmpty() && pillRect.contains(x, y)) {
+                        pressedButton = 3;
+                    } else if (barShown && copyRect.contains(x, y)) {
                         pressedButton = 1;
                     } else if (barShown && !allRect.isEmpty() && allRect.contains(x, y)) {
                         pressedButton = 2;
+                    } else if (translateState == 2) {
+                        tappedBlock = blockAt(x, y);
+                        tapOutside = tappedBlock < 0;
                     } else if (nearHandle(true, x, y)) {
                         mode = 2;
                     } else if (nearHandle(false, x, y)) {
@@ -296,7 +357,12 @@ public final class KatOcr {
                             close();
                         } else if (pressedButton == 2 && allRect.contains(x, y)) {
                             selectAll();
+                        } else if (pressedButton == 3 && pillRect.contains(x, y)) {
+                            toggleTranslation();
                         }
+                    } else if (tappedBlock >= 0 && !moved) {
+                        selBlockStart = selBlockEnd = tappedBlock;
+                        barShown = true;
                     } else if (tapOutside && !moved) {
                         close();
                     } else if (mode == 1 && !moved) {
@@ -314,7 +380,7 @@ public final class KatOcr {
                 case MotionEvent.ACTION_CANCEL: {
                     mode = 0;
                     pressedButton = 0;
-                    barShown = selStart >= 0;
+                    barShown = translateState == 2 ? selBlockStart >= 0 : selStart >= 0;
                     invalidate();
                     break;
                 }
@@ -337,7 +403,9 @@ public final class KatOcr {
             }
             dimPaint.setAlpha((int) (0x55 * appear));
             canvas.drawRect(0, 0, getWidth(), getHeight(), dimPaint);
-            if (placed) {
+            if (placed && translateState == 2) {
+                drawTranslation(canvas);
+            } else if (placed) {
                 final float pad = dp(2), radius = dp(4);
                 union.setEmpty();
                 for (int i = 0; i < words.size(); i++) {
@@ -365,7 +433,148 @@ public final class KatOcr {
                 copyRect.setEmpty();
                 allRect.setEmpty();
             }
-            if (changed || appear < 1 || closing) postInvalidateOnAnimation();
+            drawPill(canvas);
+            if (changed || appear < 1 || closing || translateState == 1) postInvalidateOnAnimation();
+        }
+
+        private int blockAt(float x, float y) {
+            if (!place()) return -1;
+            for (int i = 0; i < blocks.size(); i++) {
+                matrix.mapRect(tmp, blocks.get(i).box);
+                tmp.inset(-dp(6), -dp(6));
+                if (tmp.contains(x, y)) return i;
+            }
+            return -1;
+        }
+
+        /** «Traducir» / «Ver original»: asks Telegram once, then switches between the two. */
+        private void toggleTranslation() {
+            if (translateState == 1) return;
+            selStart = selEnd = -1;
+            selBlockStart = selBlockEnd = -1;
+            barShown = false;
+            if (translateState == 2) {
+                translateState = 0;
+                invalidate();
+                return;
+            }
+            boolean all = !blocks.isEmpty();
+            for (Block b : blocks) all &= b.translated != null;
+            if (all) {
+                translateState = 2;
+                invalidate();
+                return;
+            }
+            translateState = 1;
+            pillNote = null;
+            invalidate();
+            translateFrom(0);
+        }
+
+        // (in requests of 20 blocks)
+        private void translateFrom(int start) {
+            final int account = org.telegram.messenger.UserConfig.selectedAccount;
+            final org.telegram.tgnet.TLRPC.TL_messages_translateText req = new org.telegram.tgnet.TLRPC.TL_messages_translateText();
+            req.flags |= 2;
+            final int end = Math.min(blocks.size(), start + 20);
+            for (int i = start; i < end; i++) {
+                final org.telegram.tgnet.TLRPC.TL_textWithEntities t = new org.telegram.tgnet.TLRPC.TL_textWithEntities();
+                t.text = blocks.get(i).text;
+                req.text.add(t);
+            }
+            req.to_lang = org.telegram.messenger.TranslateController.normalizeLanguage(TranslateAlert2.getToLanguage());
+            org.telegram.tgnet.ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+                if (closing) return;
+                if (res instanceof org.telegram.tgnet.TLRPC.TL_messages_translateResult && ((org.telegram.tgnet.TLRPC.TL_messages_translateResult) res).result.size() == end - start) {
+                    final ArrayList<org.telegram.tgnet.TLRPC.TL_textWithEntities> result = ((org.telegram.tgnet.TLRPC.TL_messages_translateResult) res).result;
+                    for (int i = start; i < end; i++) {
+                        final org.telegram.tgnet.TLRPC.TL_textWithEntities t = result.get(i - start);
+                        blocks.get(i).translated = t != null && t.text != null ? t.text : blocks.get(i).text;
+                        blocks.get(i).layout = null;
+                    }
+                    if (end < blocks.size()) {
+                        translateFrom(end);
+                        return;
+                    }
+                    translateState = 2;
+                } else {
+                    translateState = 0;
+                    pillNote = LocaleController.getString(R.string.KatOcrTranslateFailed);
+                    postDelayed(() -> { pillNote = null; invalidate(); }, 2500);
+                }
+                invalidate();
+            }));
+        }
+
+        /** Each block covered by its translation, the text made to fit the block (as Lens). */
+        private void drawTranslation(Canvas canvas) {
+            union.setEmpty();
+            final float radius = dp(4);
+            for (int i = 0; i < blocks.size(); i++) {
+                final Block b = blocks.get(i);
+                matrix.mapRect(tmp, b.box);
+                tmp.inset(-dp(3), -dp(2));
+                final float w = Math.max(dp(16), tmp.width()), h = Math.max(dp(10), tmp.height());
+                if (b.layout == null || Math.abs(b.layoutW - w) > 1 || Math.abs(b.layoutH - h) > 1) {
+                    b.layoutW = w;
+                    b.layoutH = h;
+                    b.layout = fit(b.translated != null ? b.translated : b.text, w, h, b.last - b.first + 1, lines(b));
+                }
+                final float th = Math.max(h, b.layout.getHeight());
+                final boolean sel = selBlockStart >= 0 && i >= selBlockStart && i <= selBlockEnd;
+                trBgPaint.setAlpha((int) (0xf0 * appear));
+                canvas.drawRoundRect(tmp.left, tmp.top, tmp.left + w, tmp.top + th, radius, radius, trBgPaint);
+                if (sel) {
+                    selPaint.setAlpha((int) (0x66 * appear));
+                    canvas.drawRoundRect(tmp.left, tmp.top, tmp.left + w, tmp.top + th, radius, radius, selPaint);
+                    final RectF r = new RectF(tmp.left, tmp.top, tmp.left + w, tmp.top + th);
+                    if (union.isEmpty()) union.set(r);
+                    else union.union(r);
+                }
+                canvas.save();
+                canvas.translate(tmp.left, tmp.top + Math.max(0, (h - b.layout.getHeight()) / 2f));
+                b.layout.getPaint().setAlpha((int) (0xff * appear));
+                b.layout.draw(canvas);
+                canvas.restore();
+            }
+            if (selBlockStart >= 0 && barShown) drawBar(canvas);
+        }
+
+        private int lines(Block b) {
+            int n = 1;
+            for (int i = b.first + 1; i <= b.last; i++) if (words.get(i).line != words.get(i - 1).line) n++;
+            return n;
+        }
+
+        // The text in a box w × h: the size of the original lines at first, smaller until it fits (or it's small).
+        private android.text.StaticLayout fit(String text, float w, float h, int wordCount, int lineCount) {
+            float size = Math.min(dp(30), Math.max(dp(9), h / lineCount * 0.78f));
+            android.text.StaticLayout layout;
+            while (true) {
+                final TextPaint p = new TextPaint(trText);
+                p.setTextSize(size);
+                layout = new android.text.StaticLayout(text, p, (int) Math.ceil(w), android.text.Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
+                if (layout.getHeight() <= h * 1.05f || size <= dp(8)) break;
+                size *= 0.9f;
+            }
+            return layout;
+        }
+
+        // The «Traducir» button, under the text (it stays while the text is shown).
+        private void drawPill(Canvas canvas) {
+            if (blocks.isEmpty() || closing) {
+                pillRect.setEmpty();
+                return;
+            }
+            final String label = pillNote != null ? pillNote : LocaleController.getString(translateState == 1 ? R.string.KatOcrTranslating : translateState == 2 ? R.string.KatOcrShowOriginal : R.string.KatOcrTranslate);
+            final float hp = dp(20), h = dp(40);
+            final float w = barText.measureText(label) + hp * 2;
+            final float left = (getWidth() - w) / 2f, top = getHeight() - dp(150);
+            pillRect.set(left, top, left + w, top + h);
+            barPaint.setAlpha((int) (0xf2 * appear));
+            canvas.drawRoundRect(pillRect, h / 2f, h / 2f, barPaint);
+            barText.setAlpha((int) ((translateState == 1 ? 0x99 : 0xff) * appear));
+            canvas.drawText(label, left + hp, top + h / 2f - (barText.descent() + barText.ascent()) / 2f, barText);
         }
 
         private void drawHandle(Canvas canvas, RectF word, boolean start) {
@@ -375,7 +584,7 @@ public final class KatOcr {
         }
 
         private void drawBar(Canvas canvas) {
-            final boolean all = selStart == 0 && selEnd == words.size() - 1;
+            final boolean all = translateState == 2 ? selBlockStart == 0 && selBlockEnd == blocks.size() - 1 : selStart == 0 && selEnd == words.size() - 1;
             final float hp = dp(18), h = dp(40);
             final float copyW = barText.measureText(copyText) + hp * 2;
             final float allW = all ? 0 : barText.measureText(allText) + hp * 2;

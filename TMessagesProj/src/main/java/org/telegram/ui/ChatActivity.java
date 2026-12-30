@@ -2129,16 +2129,7 @@ public class ChatActivity extends BaseFragment implements
             if (isQuickRepliesOrWelcomeMessagesMode()) return false;
             // A double tap over a widget is the widget's (dblclick, docs/sdk-v1.md §5.5): the reaction is outside it.
             if (view instanceof ChatMessageCell && ((ChatMessageCell) view).isWidgetPress()) return false;
-            String reactionStringSetting = getMediaDataController().getDoubleTapReaction();
-            TLRPC.TL_availableReaction reaction = getMediaDataController().getReactionsMap().get(reactionStringSetting);
-            if (reaction == null && (reactionStringSetting == null || !reactionStringSetting.startsWith("animated_"))) {
-                return false;
-            }
-            boolean available = dialog_id >= 0;
-            if (!available && chatInfo != null) {
-                available = ChatObject.reactionIsAvailable(chatInfo, reaction == null ? reactionStringSetting : reaction.reaction);
-            }
-            if (!available) {
+            if (katDoubleTapReaction() == null) {   // Kat: the chosen reaction, or the chat's first one (KatConfig.REACTION_FALLBACK)
                 return false;
             }
             MessageObject messageObject;
@@ -2176,32 +2167,60 @@ public class ChatActivity extends BaseFragment implements
             }
 
             ReactionsEffectOverlay.removeCurrent(false);
-            String reactionString = getMediaDataController().getDoubleTapReaction();
-            if (reactionString.startsWith("animated_")) {
-                boolean available = dialog_id >= 0;
-                if (!available && chatInfo != null) {
-                    available = ChatObject.reactionIsAvailable(chatInfo, reactionString);
-                }
-                if (!available) {
-                    return;
-                }
-                selectReaction(view, messageObject, null, null, x, y, ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(reactionString), true, false, false, false);
-            } else {
-                TLRPC.TL_availableReaction reaction = getMediaDataController().getReactionsMap().get(reactionString);
-                if (reaction == null || messageObject.isSponsored()) {
-                    return;
-                }
-                boolean available = dialog_id >= 0;
-                if (!available && chatInfo != null) {
-                    available = ChatObject.reactionIsAvailable(chatInfo, reaction.reaction);
-                }
-                if (!available) {
-                    return;
-                }
-                selectReaction(view, messageObject, null, null, x, y, ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(reaction), true, false, false, false);
+            // Kat: the chosen reaction, or the chat's first one where it isn't allowed (KatConfig.REACTION_FALLBACK)
+            final ReactionsLayoutInBubble.VisibleReaction katReaction = katDoubleTapReaction();
+            if (katReaction == null || (katReaction.emojicon != null && messageObject.isSponsored())) {
+                return;
             }
+            selectReaction(view, messageObject, null, null, x, y, katReaction, true, false, false, false);
         }
     };
+
+    /**
+     * Kat: the reaction of a double tap here: the one chosen in Quick reaction when this chat allows it; else, with
+     * KatConfig.REACTION_FALLBACK (the owner's request, 2026-12-30), the first one the chat allows (never the paid ⭐); else null.
+     */
+    private ReactionsLayoutInBubble.VisibleReaction katDoubleTapReaction() {
+        final String chosen = getMediaDataController().getDoubleTapReaction();
+        ReactionsLayoutInBubble.VisibleReaction reaction = null;
+        if (chosen != null && chosen.startsWith("animated_")) {
+            reaction = ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(chosen);
+        } else if (chosen != null) {
+            final TLRPC.TL_availableReaction available = getMediaDataController().getReactionsMap().get(chosen);
+            if (available != null) {
+                reaction = ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(available);
+            }
+        }
+        if (dialog_id >= 0) {
+            return reaction;
+        }
+        if (reaction != null && chatInfo != null) {
+            boolean ok = ChatObject.reactionIsAvailable(chatInfo, reaction.emojicon != null ? reaction.emojicon : chosen);
+            // (a custom emoji, where the chat allows every reaction but not custom ones)
+            if (ok && reaction.documentId != 0 && chatInfo.available_reactions instanceof TLRPC.TL_chatReactionsAll && !((TLRPC.TL_chatReactionsAll) chatInfo.available_reactions).allow_custom) {
+                ok = false;
+            }
+            if (ok) {
+                return reaction;
+            }
+        }
+        if (!org.telegram.messenger.KatConfig.get(org.telegram.messenger.KatConfig.REACTION_FALLBACK) || chatInfo == null) {
+            return null;
+        }
+        if (chatInfo.available_reactions instanceof TLRPC.TL_chatReactionsSome) {
+            for (TLRPC.Reaction r : ((TLRPC.TL_chatReactionsSome) chatInfo.available_reactions).reactions) {
+                if (r instanceof TLRPC.TL_reactionEmoji || r instanceof TLRPC.TL_reactionCustomEmoji) {
+                    return ReactionsLayoutInBubble.VisibleReaction.fromTL(r);
+                }
+            }
+        } else if (chatInfo.available_reactions instanceof TLRPC.TL_chatReactionsAll) {
+            final java.util.List<TLRPC.TL_availableReaction> list = getMediaDataController().getEnabledReactionsList();
+            if (list != null && !list.isEmpty()) {
+                return ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(list.get(0));
+            }
+        }
+        return null;
+    }
 
     private class ChatActivityEnterViewDelegate implements ChatActivityEnterView.ChatActivityEnterViewDelegate {
 

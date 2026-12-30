@@ -169,6 +169,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
     private org.telegram.ui.Cells.TextCheckCell katRoleBadgesCell;
     private TextSettingsCell katProBadgeCell;
     private TextSettingsCell katCountsCell;
+    private TextSettingsCell katInactiveCell;
     private final org.telegram.messenger.KatRoleBadges.Listener katRolesListener = id -> {
         if (id == this.chatId) {
             updateKatRoleBadgesCell(true);
@@ -464,6 +465,10 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             katProBadgeCell.setTextAndValue(getString(R.string.KatGroupProBadge), katProBadgeName(org.telegram.messenger.KatRoleBadges.proVisibility(currentAccount, chatId)), true);
         }
         katCountsCell.setVisibility(shown ? View.VISIBLE : View.GONE);
+        // (Kat: «Eliminar inactivos», for who has its permission in the bot)
+        final boolean inactive = KatGroupBotCell.isAvailable(currentChat) && org.telegram.messenger.KatRoleBadges.canSanction(currentAccount, chatId, "inactive");
+        katCountsCell.setText(getString(R.string.KatGroupCounts), inactive);
+        if (katInactiveCell != null) katInactiveCell.setVisibility(inactive ? View.VISIBLE : View.GONE);
         if (katBotSettingsCell != null) {
             katBotSettingsCell.setNeedDivider(shown);
         }
@@ -1285,6 +1290,13 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             katCountsCell.setText(getString(R.string.KatGroupCounts), false);
             katCountsCell.setOnClickListener(v -> presentFragment(new KatGroupCountsActivity(chatId)));
             linearLayout1.addView(katCountsCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            // Kat: «Eliminar inactivos» (Kat Messenger counts, @HeyKatAI sanctions)
+            katInactiveCell = new TextSettingsCell(context);
+            katInactiveCell.setBackground(Theme.getSelectorDrawable(true));
+            katInactiveCell.setVisibility(View.GONE);
+            katInactiveCell.setText(getString(R.string.KatInactiveTitle), false);
+            katInactiveCell.setOnClickListener(v -> presentFragment(new KatInactiveActivity(chatId)));
+            linearLayout1.addView(katInactiveCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             org.telegram.messenger.KatRoleBadges.addListener(katRolesListener);
             org.telegram.messenger.KatRoleBadges.request(currentAccount, currentChat, true);
             katBotSettingsSectionCell = new ShadowSectionCell(context);

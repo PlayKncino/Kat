@@ -78,6 +78,7 @@ public class KatSettingsActivity extends UniversalFragment {
     private static final int ID_SWIPE_DOWN = 61;
     private static final int ID_POLICIES = 62;
     private static final int ID_CHAT_LOCK = 64;
+    private static final int ID_QUICK_REACTION = 65;
 
 
     private static final int REQUEST_IMPORT = 7301;
@@ -159,6 +160,9 @@ public class KatSettingsActivity extends UniversalFragment {
         items.add(UItem.asShadow(getString(R.string.KatEdgeChatSwitchInfo)));
         items.add(UItem.asCheck(ID_KEEP_PLACE, getString(R.string.KatKeepPlaceOnReply)).setChecked(KatConfig.get(KatConfig.KEEP_PLACE_ON_REPLY)));
         items.add(UItem.asShadow(getString(R.string.KatKeepPlaceOnReplyInfo)));
+        // (the same screen as Ajustes > Ajustes de chat > Stickers y emojis > Reacción rápida, with Kat's switch in it)
+        items.add(UItem.asButton(ID_QUICK_REACTION, R.drawable.msg_reactions2, getString(R.string.KatQuickReaction)));
+        items.add(UItem.asShadow(getString(R.string.KatQuickReactionInfo)));
         items.add(UItem.asHeader(getString(R.string.KatSwipeActions)));
         items.add(UItem.asButton(ID_SWIPE_UP, R.drawable.msg_go_up, getString(R.string.KatSwipeUp), KatSwipeActions.settingsLabelOf(KatConfig.getInt(KatConfig.SWIPE_UP))));
         items.add(UItem.asButton(ID_SWIPE_DOWN, R.drawable.msg_go_down, getString(R.string.KatSwipeDown), KatSwipeActions.settingsLabelOf(KatConfig.getInt(KatConfig.SWIPE_DOWN))));
@@ -346,6 +350,9 @@ public class KatSettingsActivity extends UniversalFragment {
                 return;
             case ID_CHAT_LOCK:
                 presentFragment(PasscodeActivity.determineChatLockFragment());
+                return;
+            case ID_QUICK_REACTION:
+                presentFragment(new ReactionsDoubleTapManageActivity());
                 return;
             default:
                 return;

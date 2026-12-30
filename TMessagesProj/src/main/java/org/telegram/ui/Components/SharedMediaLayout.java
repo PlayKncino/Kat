@@ -737,6 +737,16 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     private MediaSearchAdapter audioSearchAdapter;
     private MediaSearchAdapter linksSearchAdapter;
     private GroupUsersSearchAdapter groupUsersSearchAdapter;
+
+    /** Kat: the role badges of a group were loaded or changed: the members tab draws them again. */
+    public void katRefreshMembers() {
+        if (chatUsersAdapter != null) {
+            chatUsersAdapter.notifyDataSetChanged();
+        }
+        if (groupUsersSearchAdapter != null) {
+            groupUsersSearchAdapter.notifyDataSetChanged();
+        }
+    }
     private MediaPage[] mediaPages = new MediaPage[2];
     private ActionBarMenuItem deleteItem;
     @Nullable
@@ -11030,6 +11040,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     TagEditCell.showInfoSheet(getContext(), profileActivity.getCurrentAccount(), dialog_id, user, finalRole, isAdmin, isOwner, canEditAdmin, resourcesProvider);
                 });
                 userCell.setData(user, null, null, 0, position != chatInfo.participants.participants.size() - 1);
+                // Kat: the badge of their role with @HeyKatAI (creator, co-founder, admin, mod, free member), by their tag as in messages
+                final int katRole = user == null ? 0 : org.telegram.messenger.KatRoleBadges.roleOf(profileActivity.getCurrentAccount(), profileActivity.getMessagesController().getChat(-dialog_id), user.id);
+                if (katRole != org.telegram.messenger.KatRoleBadges.NONE) {
+                    userCell.katSetRoleBadge(org.telegram.ui.Components.KatRoleBadgeSpan.of(katRole));
+                }
             }
         }
 
@@ -11299,6 +11314,16 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if (!(holder.itemView instanceof ManageChatUserCell)) return;
             ManageChatUserCell userCell = (ManageChatUserCell) holder.itemView;
             userCell.setTag(position);
+            // Kat: with the badge of their role too
+            final CharSequence katBadged = org.telegram.messenger.KatRoleBadges.nameWithBadge(profileActivity.getCurrentAccount(), profileActivity.getMessagesController().getChat(-dialog_id), user);
+            if (katBadged != null) {
+                final int katRole = org.telegram.messenger.KatRoleBadges.roleOf(profileActivity.getCurrentAccount(), profileActivity.getMessagesController().getChat(-dialog_id), user.id);
+                if (name != null) {
+                    name.append(" ").append(org.telegram.ui.Components.KatRoleBadgeSpan.of(katRole));
+                } else {
+                    name = new SpannableStringBuilder(katBadged);
+                }
+            }
             userCell.setData(user, name, null, false);
         }
 

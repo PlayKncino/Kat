@@ -33,6 +33,8 @@ public class KatConfig {
     public static final String STICKER_TIME = "sticker_time";
     public static final String STICKER_CHECKS = "sticker_checks";
     public static final String STICKER_REPLIES = "sticker_replies";
+    /** The double tap's reaction where the chosen one isn't allowed: the chat's first one instead of nothing. */
+    public static final String REACTION_FALLBACK = "reaction_fallback";
 
     /** Which camera opens to record a round video: the last one used, or always the same. Not a switch, so not in DEFAULTS. */
     public static final String ROUND_CAMERA = "round_camera";
@@ -96,6 +98,7 @@ public class KatConfig {
         DEFAULTS.put(STICKER_TIME, true);
         DEFAULTS.put(STICKER_CHECKS, true);
         DEFAULTS.put(STICKER_REPLIES, true);
+        DEFAULTS.put(REACTION_FALLBACK, true);
         DEFAULTS.put(UPLOAD_BOOST, false);
         DEFAULTS.put(SLOW_NETWORK, false);
     }

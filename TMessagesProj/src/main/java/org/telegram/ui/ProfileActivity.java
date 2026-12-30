@@ -10516,12 +10516,28 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (id == chatId && listAdapter != null && membersStartRow >= 0 && membersEndRow > membersStartRow) {
             listAdapter.notifyItemRangeChanged(membersStartRow, membersEndRow - membersStartRow); // (the badges of the members)
         }
+        if (id == chatId && sharedMediaLayout != null) {
+            sharedMediaLayout.katRefreshMembers();   // (and in the members tab)
+        }
     };
 
-    // Kat: whether this group shows its "Grupo Pro" tag (@HeyKatAI says who sees it)
+    // Kat: whether this group shows its "Grupo Pro" tag (@HeyKatAI says who sees it), or this user their "Tokens infinitos" one
     private boolean katShowsPro() {
+        return katChipKind() != 0;
+    }
+
+    // 0: no tag; 1: "Grupo Pro"; 2: "Tokens infinitos" (a user with infinite tokens in @HeyKatAI: KatInfiniteUsers)
+    private int katChipKind() {
+        if (userId != 0) {
+            final TLRPC.User user = getMessagesController().getUser(userId);
+            return user != null && !user.bot && !UserObject.isDeleted(user) && org.telegram.messenger.KatInfiniteUsers.isInfinite(currentAccount, userId) ? 2 : 0;
+        }
         final TLRPC.Chat chat = chatId != 0 && !isTopic ? getMessagesController().getChat(chatId) : null;
-        return chat != null && !ChatObject.isChannelAndNotMegaGroup(chat) && org.telegram.messenger.KatRoleBadges.showsPro(currentAccount, chatId);
+        return chat != null && !ChatObject.isChannelAndNotMegaGroup(chat) && org.telegram.messenger.KatRoleBadges.showsPro(currentAccount, chatId) ? 1 : 0;
+    }
+
+    private String katChipText() {
+        return LocaleController.getString(katChipKind() == 2 ? R.string.KatInfiniteChip : R.string.KatGroupProChip);
     }
 
     // Kat: a small "Grupo Pro" tag right under the members line: the rocket and the words, without taking the photo's
@@ -10535,7 +10551,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         katProChip = new View(context) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                final String text = LocaleController.getString(R.string.KatGroupProChip);
+                final String text = katChipText();
                 setMeasuredDimension((int) Math.ceil(dp(4) + dp(14) + dp(4) + textPaint.measureText(text) + dp(7)), dp(18));
             }
 
@@ -10545,15 +10561,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 bgPaint.setColor(Theme.multAlpha(color, 0.16f));
                 rect.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
                 canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, bgPaint);
-                org.telegram.ui.Components.KatProBadge.draw(canvas, dp(4) + dp(7), getMeasuredHeight() / 2f, dp(7), 0, 0, 1f);
+                if (katChipKind() == 2) {
+                    org.telegram.ui.Components.KatProBadge.drawInfinite(canvas, dp(4) + dp(7), getMeasuredHeight() / 2f, dp(7), 1f);
+                } else {
+                    org.telegram.ui.Components.KatProBadge.draw(canvas, dp(4) + dp(7), getMeasuredHeight() / 2f, dp(7), 0, 0, 1f);
+                }
                 textPaint.setColor(color);
-                final String text = LocaleController.getString(R.string.KatGroupProChip);
+                final String text = katChipText();
                 canvas.drawText(text, dp(4) + dp(14) + dp(4), getMeasuredHeight() / 2f - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint);
             }
         };
         katProChip.setOnClickListener(v -> {
-            final org.telegram.ui.Components.KatProBadge.BadgeDrawable icon = new org.telegram.ui.Components.KatProBadge.BadgeDrawable(dp(28));
-            BulletinFactory.of(this).createSimpleBulletin(icon, LocaleController.getString(R.string.KatGroupProChip), LocaleController.getString(R.string.KatGroupProChipInfo)).show();
+            final boolean inf = katChipKind() == 2;
+            final org.telegram.ui.Components.KatProBadge.BadgeDrawable icon = new org.telegram.ui.Components.KatProBadge.BadgeDrawable(dp(28), inf);
+            BulletinFactory.of(this).createSimpleBulletin(icon, katChipText(), LocaleController.getString(inf ? R.string.KatInfiniteChipInfo : R.string.KatGroupProChipInfo)).show();
         });
         katProChip.setVisibility(View.GONE);
         avatarContainer2.addView(katProChip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
@@ -10601,6 +10622,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 org.telegram.messenger.KatRoleBadges.addListener(katProListener);
                 org.telegram.messenger.KatRoleBadges.request(currentAccount, katChat, false);
             }
+        }
+        if (userId != 0) {
+            // Kat: whether this user has infinite tokens (their tag), asked at most every 30 minutes
+            org.telegram.messenger.KatInfiniteUsers.request(currentAccount, userId, () -> {
+                if (katProChip != null) {
+                    katProChip.requestLayout();
+                    katProChip.invalidate();
+                }
+            });
         }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
@@ -15219,7 +15249,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         userCell.setAdminRole(role, isAdmin, isOwner, showAddTag, v -> {
                             TagEditCell.showInfoSheet(getContext(), currentAccount, getDialogId(), user, finalRole, isAdmin, isOwner, canEditAdmin, resourceProvider);
                         });
-                        userCell.setData(user, org.telegram.messenger.KatRoleBadges.nameWithBadge(currentAccount, getMessagesController().getChat(chatId), user), null, 0, position != membersEndRow - 1);
+                        userCell.setData(user, null, null, 0, position != membersEndRow - 1);
+                        // Kat: the badge of their role with @HeyKatAI by their tag, as in messages
+                        final int katRole = user == null ? 0 : org.telegram.messenger.KatRoleBadges.roleOf(currentAccount, getMessagesController().getChat(chatId), user.id);
+                        if (katRole != org.telegram.messenger.KatRoleBadges.NONE) {
+                            userCell.katSetRoleBadge(org.telegram.ui.Components.KatRoleBadgeSpan.of(katRole));
+                        }
                     }
                     break;
                 case VIEW_TYPE_BOTTOM_PADDING:

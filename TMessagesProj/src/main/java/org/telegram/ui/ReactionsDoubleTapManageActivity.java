@@ -50,6 +50,9 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
 
     int previewRow;
     int infoRow;
+    // Kat: "If it isn't available, use the first one" (KatConfig.REACTION_FALLBACK; also in Ajustes de Kat Messenger, which opens this screen)
+    int katFallbackRow = -1;
+    int katFallbackInfoRow = -1;
     int reactionsStartRow = -1;
     int premiumReactionRow;
     int rowCount;
@@ -105,7 +108,7 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
         listView.setAdapter(listAdapter = new RecyclerListView.SelectionAdapter() {
             @Override
             public boolean isEnabled(RecyclerView.ViewHolder holder) {
-                return holder.getItemViewType() == 3 || holder.getItemViewType() == 2;
+                return holder.getItemViewType() == 3 || holder.getItemViewType() == 2 || holder.getItemViewType() == 5;
             }
 
             @NonNull
@@ -124,6 +127,18 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
                         cell.setText(LocaleController.getString(R.string.DoubleTapPreviewRational));
                         view = cell;
                         break;
+                    case 5: {
+                        org.telegram.ui.Cells.TextCheckCell check = new org.telegram.ui.Cells.TextCheckCell(context);
+                        check.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        view = check;
+                        break;
+                    }
+                    case 6: {
+                        TextInfoPrivacyCell info = new TextInfoPrivacyCell(context);
+                        info.setText(LocaleController.getString(R.string.KatReactionFallbackInfo));
+                        view = info;
+                        break;
+                    }
                     case 3:
                         SetDefaultReactionCell setcell = new SetDefaultReactionCell(context);
                         setcell.update(false);
@@ -153,6 +168,9 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
             @Override
             public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
                 switch (getItemViewType(position)) {
+                    case 5:
+                        ((org.telegram.ui.Cells.TextCheckCell) holder.itemView).setTextAndCheck(LocaleController.getString(R.string.KatReactionFallback), org.telegram.messenger.KatConfig.get(org.telegram.messenger.KatConfig.REACTION_FALLBACK), false);
+                        break;
                     case 1:
                         AvailableReactionCell reactionCell = (AvailableReactionCell) holder.itemView;
                         TLRPC.TL_availableReaction react = getAvailableReactions().get(position - reactionsStartRow);
@@ -177,6 +195,12 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
                 if (position == premiumReactionRow) {
                     return 3;
                 }
+                if (position == katFallbackRow) {
+                    return 5;
+                }
+                if (position == katFallbackInfoRow) {
+                    return 6;
+                }
                 if (position == getItemCount() - 1) {
                     return 4;
                 }
@@ -184,6 +208,12 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
             }
         });
         listView.setOnItemClickListener((view, position) -> {
+            if (position == katFallbackRow && view instanceof org.telegram.ui.Cells.TextCheckCell) {
+                final boolean on = !org.telegram.messenger.KatConfig.get(org.telegram.messenger.KatConfig.REACTION_FALLBACK);
+                org.telegram.messenger.KatConfig.set(org.telegram.messenger.KatConfig.REACTION_FALLBACK, on);
+                ((org.telegram.ui.Cells.TextCheckCell) view).setChecked(on);
+                return;
+            }
             if (view instanceof AvailableReactionCell) {
                 AvailableReactionCell cell = (AvailableReactionCell) view;
                 if (cell.locked && !getUserConfig().isPremium()) {
@@ -357,7 +387,13 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
         if (UserConfig.getInstance(currentAccount).isPremium()) {
             reactionsStartRow = -1;
             premiumReactionRow = rowCount++;
+            // (Kat: under the reaction it is about)
+            katFallbackRow = rowCount++;
+            katFallbackInfoRow = rowCount++;
         } else {
+            // (Kat: before the list of reactions, which ends the screen)
+            katFallbackRow = rowCount++;
+            katFallbackInfoRow = rowCount++;
             premiumReactionRow = -1;
             reactionsStartRow = rowCount;
         }

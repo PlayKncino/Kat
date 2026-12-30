@@ -316,6 +316,34 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         }
     }
 
+    /**
+     * Kat: the badge of their role with @HeyKatAI (KatRoleBadgeSpan.of) after their tag, as in messages; alone in its
+     * place when they have no tag. Call it after setAdminRole; null leaves the tag as it is.
+     */
+    public void katSetRoleBadge(CharSequence badge) {
+        if (adminTextView == null || badge == null) {
+            return;
+        }
+        final boolean shown = adminTextView.getVisibility() == VISIBLE;
+        final CharSequence tag = shown ? adminTextView.getText() : null;
+        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
+        if (tag != null && tag.length() > 0) {
+            text.append(tag);
+            for (org.telegram.ui.Components.KatRoleBadgeSpan span : ((android.text.Spanned) badge).getSpans(0, badge.length(), org.telegram.ui.Components.KatRoleBadgeSpan.class)) {
+                span.afterText();
+            }
+        } else {
+            adminTextView.setPadding(0, 0, 0, 0);
+            adminTextView.setTranslationX(0);
+            adminTextView.setBackground(null);
+        }
+        text.append(badge);
+        adminTextView.setText(text);
+        adminTextView.setVisibility(VISIBLE);
+        final int size = (int) Math.ceil(android.text.Layout.getDesiredWidth(text, adminTextView.getPaint()));
+        setRightPadding(size, true, false);
+    }
+
     public void setRightPadding(int pad, boolean top, boolean bottom) {
         if (pad > 0) pad += dp(6);
         if (top) nameTextView.setPadding(LocaleController.isRTL ? pad : 0, 0, !LocaleController.isRTL ? pad : 0, 0);

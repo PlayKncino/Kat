@@ -15,7 +15,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.KatWidgetVoiceActivity;
 import org.telegram.ui.LaunchActivity;
@@ -312,7 +312,7 @@ public class KatBotWidgetProvider extends AppWidgetProvider {
         field(context, rv, appWidgetId, account);
 
         // The bot's name and photo
-        final TLRPC.User bot = MessagesController.getInstance(account).getUser(KatDefaultChats.BOT_ID);
+        final TLGen_User bot = MessagesController.getInstance(account).getUser(KatDefaultChats.BOT_ID);
         rv.setTextViewText(R.id.kat_widget_title, bot != null ? UserObject.getUserName(bot) : "Kat");
         rv.setTextViewText(R.id.kat_widget_subtitle, LocaleController.getString(R.string.Bot));
         rv.setTextViewText(R.id.kat_widget_empty, LocaleController.getString(R.string.KatBotWidgetEmpty));

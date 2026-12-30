@@ -7,6 +7,7 @@ import android.text.TextUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -62,7 +63,7 @@ public class KatGroupTop {
     private static KatGroupTop running;
 
     public final int account;
-    public final TLRPC.Chat chat;
+    public final TLGen_Chat chat;
     public final int period;
     private final String key;
 
@@ -90,14 +91,14 @@ public class KatGroupTop {
     private ArrayList<Long> saved;    // (the last top @HeyKatAI has, if any)
     private boolean savedAsked, waitingSaved, fromSaved;
 
-    private KatGroupTop(int account, TLRPC.Chat chat, int period, String key) {
+    private KatGroupTop(int account, TLGen_Chat chat, int period, String key) {
         this.account = account;
         this.chat = chat;
         this.period = period;
         this.key = key;
     }
 
-    public static KatGroupTop of(int account, TLRPC.Chat chat, int period) {
+    public static KatGroupTop of(int account, TLGen_Chat chat, int period) {
         final String key = UserConfig.getInstance(account).getClientUserId() + "_" + chat.id + "_" + period;
         KatGroupTop top = cache.get(key);
         if (top == null) {
@@ -282,23 +283,23 @@ public class KatGroupTop {
         }
     }
 
-    private TLRPC.TL_messages_getHistory history() {
-        final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+    private TLMethod_messages_getHistory history() {
+        final TLMethod_messages_getHistory req = new TLMethod_messages_getHistory();
         req.peer = MessagesController.getInputPeer(chat);
         return req;
     }
 
-    private static int countOf(TLRPC.messages_Messages res) {
-        return res instanceof TLRPC.TL_messages_messages ? res.messages.size() : Math.max(res.count, res.messages.size());
+    private static int countOf(TLGen_messages_Messages res) {
+        return res instanceof TLGen_messages_Messages_messages ? res.messages.size() : Math.max(res.count, res.messages.size());
     }
 
     /** How many messages there are in the period, and between which ids. */
     private void measure() {
-        final TLRPC.TL_messages_getHistory req = history();
+        final TLMethod_messages_getHistory req = history();
         req.limit = 1;
         if (newestId == 0) {
             send(req, response -> {
-                final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+                final TLGen_messages_Messages res = (TLGen_messages_Messages) response;
                 total = countOf(res);
                 newestId = res.messages.isEmpty() ? 0 : res.messages.get(0).id;
                 if (newestId == 0) {
@@ -312,7 +313,7 @@ public class KatGroupTop {
         }
         req.offset_date = since;
         send(req, response -> {
-            final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+            final TLGen_messages_Messages res = (TLGen_messages_Messages) response;
             if (!res.messages.isEmpty() && res.messages.get(0).date <= since) {
                 boundaryId = res.messages.get(0).id;
                 // (the messages newer than it; without that number, what the ids say, or all of them)
@@ -348,7 +349,7 @@ public class KatGroupTop {
     }
 
     /** Takes note of who sent them. → how many are of the period and weren't seen. */
-    private int take(TLRPC.messages_Messages res) {
+    private int take(TLGen_messages_Messages res) {
         KatMessageCounts.countRead(res.messages.size());
         int added = 0;
         for (TLRPC.Message message : res.messages) {
@@ -367,11 +368,11 @@ public class KatGroupTop {
     }
 
     private void readNext() {
-        final TLRPC.TL_messages_getHistory req = history();
+        final TLMethod_messages_getHistory req = history();
         req.limit = PAGE;
         req.offset_id = offsetId;
         send(req, response -> {
-            final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+            final TLGen_messages_Messages res = (TLGen_messages_Messages) response;
             final int added = take(res);
             if (!res.messages.isEmpty()) {
                 offsetId = res.messages.get(res.messages.size() - 1).id;
@@ -388,11 +389,11 @@ public class KatGroupTop {
 
     /** A page at each of SAMPLES places, at the same distance from each other. */
     private void readSample() {
-        final TLRPC.TL_messages_getHistory req = history();
+        final TLMethod_messages_getHistory req = history();
         req.limit = PAGE;
         req.offset_id = sample == 0 ? 0 : (int) (newestId - (long) (newestId - boundaryId) * sample / samples());
         send(req, response -> {
-            take((TLRPC.messages_Messages) response);
+            take((TLGen_messages_Messages) response);
             if (++sample >= samples()) {
                 read = true;
                 choose();
@@ -436,7 +437,7 @@ public class KatGroupTop {
     }
 
     private boolean isKnownBot(long id) {
-        final TLRPC.User user = MessagesController.getInstance(account).getUser(id);
+        final TLGen_User user = MessagesController.getInstance(account).getUser(id);
         return user != null && isLeftOut(id);
     }
 
@@ -444,16 +445,16 @@ public class KatGroupTop {
         if (id < 0) {
             return false;
         }
-        final TLRPC.User user = MessagesController.getInstance(account).getUser(id);
+        final TLGen_User user = MessagesController.getInstance(account).getUser(id);
         return user == null || user.bot || UserObject.isDeleted(user) || UserObject.isReplyUser(user) || UserObject.isService(id);
     }
 
-    private TLRPC.InputPeer peerOf(long id) {
+    private TLGen_InputPeer peerOf(long id) {
         final MessagesController controller = MessagesController.getInstance(account);
-        final TLRPC.User user = id > 0 ? controller.getUser(id) : null;
+        final TLGen_User user = id > 0 ? controller.getUser(id) : null;
         final Integer message = messageOf.get(id);
         if ((user == null || user.min) && id > 0 && message != null) {
-            final TLRPC.TL_inputPeerUserFromMessage peer = new TLRPC.TL_inputPeerUserFromMessage();
+            final TLGen_InputPeer_inputPeerUserFromMessage peer = new TLGen_InputPeer_inputPeerUserFromMessage();
             peer.peer = MessagesController.getInputPeer(chat);
             peer.msg_id = message;
             peer.user_id = id;
@@ -464,16 +465,16 @@ public class KatGroupTop {
 
     private void askNext() {
         final long id = toAsk.get(askedCount);
-        final TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
+        final TLMethod_messages_search req = new TLMethod_messages_search();
         req.peer = MessagesController.getInputPeer(chat);
         req.from_id = peerOf(id);
         req.q = "";
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
         req.limit = 1;
         req.min_date = since == 0 ? 1 + ConnectionsManager.getInstance(account).getCurrentTime() % 1_000_000 : since;   // (see KatMessageCounts.anyDate)
         send(req, response -> {
             if (response != null) {
-                final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+                final TLGen_messages_Messages res = (TLGen_messages_Messages) response;
                 final int count = countOf(res);
                 // (Telegram may answer for the whole group when it can't tell who that is: their last message must be theirs)
                 if (count > 0 && !res.messages.isEmpty() && senderOf(res.messages.get(0)) == id) {
@@ -512,7 +513,7 @@ public class KatGroupTop {
                 }
                 continue;
             }
-            final TLRPC.TL_channels_getParticipant req = new TLRPC.TL_channels_getParticipant();
+            final TLMethod_channels_getParticipant req = new TLMethod_channels_getParticipant();
             req.channel = MessagesController.getInputChannel(chat);
             req.participant = peerOf(row.id);
             send(req, response -> {
@@ -527,7 +528,7 @@ public class KatGroupTop {
                     }
                     return;
                 }
-                final TLRPC.ChannelParticipant participant = ((TLRPC.TL_channels_channelParticipant) response).participant;
+                final TLRPC.ChannelParticipant participant = ((TLGen_channels_ChannelParticipant) response).participant;
                 if (participant instanceof TLRPC.TL_channelParticipantLeft || participant instanceof TLRPC.TL_channelParticipantBanned && participant.left) {
                     return;
                 }
@@ -540,7 +541,7 @@ public class KatGroupTop {
     }
 
     private boolean isInBasicGroup(long id) {
-        final TLRPC.ChatFull full = MessagesController.getInstance(account).getChatFull(chat.id);
+        final TLGen_ChatFull full = MessagesController.getInstance(account).getChatFull(chat.id);
         if (full == null || full.participants == null || full.participants.participants.isEmpty()) {
             return true;   // (unknown)
         }
@@ -564,7 +565,7 @@ public class KatGroupTop {
     }
 
     private long senderOf(TLRPC.Message message) {
-        return message.from_id == null ? (message.peer_id instanceof TLRPC.TL_peerUser ? 0 : -chat.id) : MessageObject.getPeerId(message.from_id);
+        return message.from_id == null ? (message.peer_id instanceof TLGen_Peer_peerUser ? 0 : -chat.id) : MessageObject.getPeerId(message.from_id);
     }
 
     private int samples() {
@@ -643,12 +644,12 @@ public class KatGroupTop {
         }
     }
 
-    private void send(TLObject req, Utilities.Callback<TLObject> done) {
+    private void send(org.telegram.tgnet.TLMethod<?> req, Utilities.Callback<TLObject> done) {
         send(req, done, false);
     }
 
     /** `skips`: an answer that isn't one (someone who can't be asked about) gives null, and it goes on. */
-    private void send(TLObject req, Utilities.Callback<TLObject> done, boolean skips) {
+    private void send(org.telegram.tgnet.TLMethod<?> req, Utilities.Callback<TLObject> done, boolean skips) {
         final int current = ++batch;
         requestId = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (current != batch) {
@@ -656,11 +657,11 @@ public class KatGroupTop {
             }
             requestId = 0;
             final MessagesController controller = MessagesController.getInstance(account);
-            if (response instanceof TLRPC.messages_Messages) {
-                controller.putUsers(((TLRPC.messages_Messages) response).users, false);
-                controller.putChats(((TLRPC.messages_Messages) response).chats, false);
-            } else if (response instanceof TLRPC.TL_channels_channelParticipant) {
-                controller.putUsers(((TLRPC.TL_channels_channelParticipant) response).users, false);
+            if (response instanceof TLGen_messages_Messages) {
+                controller.putUsers(((TLGen_messages_Messages) response).users, false);
+                controller.putChats(((TLGen_messages_Messages) response).chats, false);
+            } else if (response instanceof TLGen_channels_ChannelParticipant) {
+                controller.putUsers(((TLGen_channels_ChannelParticipant) response).users, false);
             }
             final String text = error == null || error.text == null ? "" : error.text;
             if (error == null || skips && error.code == 400) {

@@ -29,7 +29,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.util.ArrayList;
@@ -53,8 +53,8 @@ public class KatTopView extends View {
         Line(KatGroupTop top, KatGroupTop.Row row, View parent) {
             this.row = row;
             final MessagesController controller = MessagesController.getInstance(top.account);
-            final TLRPC.User user = row.id > 0 ? controller.getUser(row.id) : null;
-            final TLRPC.Chat chat = row.id == -top.chat.id ? top.chat : row.id < 0 ? controller.getChat(-row.id) : null;
+            final TLGen_User user = row.id > 0 ? controller.getUser(row.id) : null;
+            final TLGen_Chat chat = row.id == -top.chat.id ? top.chat : row.id < 0 ? controller.getChat(-row.id) : null;
             photo = new ImageReceiver(parent);
             photo.setInvalidateAll(true);
             if (row.hidden) {

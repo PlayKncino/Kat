@@ -18,7 +18,7 @@ import org.telegram.messenger.KatMessageCounts;
 import org.telegram.messenger.KatRoleBadges;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -27,7 +27,7 @@ import org.telegram.ui.ActionBar.Theme;
 public class KatTopSheet extends BottomSheet {
 
     private final int account;
-    private final TLRPC.Chat chat;
+    private final TLGen_Chat chat;
     private final KatPeerInfoView.Delegate delegate;
     private final TextView[] chips = new TextView[KatGroupTop.PERIODS.length];
     private final TextView status, retry, send;
@@ -40,7 +40,7 @@ public class KatTopSheet extends BottomSheet {
     private final Runnable tick = this::update;
     private boolean closed;
 
-    public KatTopSheet(BaseFragment fragment, TLRPC.Chat chat, KatPeerInfoView.Delegate delegate, Theme.ResourcesProvider resourcesProvider) {
+    public KatTopSheet(BaseFragment fragment, TLGen_Chat chat, KatPeerInfoView.Delegate delegate, Theme.ResourcesProvider resourcesProvider) {
         super(fragment.getParentActivity(), false, resourcesProvider);
         this.account = fragment.getCurrentAccount();
         this.chat = chat;

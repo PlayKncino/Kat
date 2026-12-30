@@ -8,7 +8,7 @@ import android.os.SystemClock;
 
 import org.json.JSONObject;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 /**
  * Kat: @HeyKatAI's welcome when signing in to Kat Messenger (first time or again), and the notes of an update when the
@@ -59,7 +59,7 @@ public class KatWelcome {
                     return;   // (no answer: asked again later)
                 }
                 if (answer.optInt("start", 0) == 1) {
-                    final TLRPC.User bot = MessagesController.getInstance(account).getUser(KatDefaultChats.BOT_ID);
+                    final TLGen_User bot = MessagesController.getInstance(account).getUser(KatDefaultChats.BOT_ID);
                     if (bot != null) {
                         MessagesController.getInstance(account).sendBotStart(bot, "kmhello");
                     }
@@ -108,15 +108,15 @@ public class KatWelcome {
                 return;
             }
             final MessagesController controller = MessagesController.getInstance(account);
-            final TLRPC.TL_messages_getInlineBotResults req = new TLRPC.TL_messages_getInlineBotResults();
+            final TLMethod_messages_getInlineBotResults req = new TLMethod_messages_getInlineBotResults();
             req.bot = controller.getInputUser(bot);
             req.peer = controller.getInputPeer(bot.id);
             req.query = query;
             req.offset = "";
             ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 JSONObject answer = null;
-                if (response instanceof TLRPC.messages_BotResults) {
-                    for (TLRPC.BotInlineResult result : ((TLRPC.messages_BotResults) response).results) {
+                if (response instanceof TLGen_messages_BotResults) {
+                    for (TLGen_BotInlineResult result : ((TLGen_messages_BotResults) response).results) {
                         if ("kat_km0".equals(result.id) && result.send_message != null && result.send_message.message != null) {
                             try {
                                 answer = new JSONObject(result.send_message.message);

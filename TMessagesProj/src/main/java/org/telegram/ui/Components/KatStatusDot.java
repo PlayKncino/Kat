@@ -9,7 +9,7 @@ import org.telegram.messenger.KatConfig;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 
 /**
@@ -28,7 +28,7 @@ public class KatStatusDot {
     }
 
     /** The status of a user, or NONE when there is nothing to show (themselves, bots, Telegram's own accounts). */
-    public static int of(int account, TLRPC.User user) {
+    public static int of(int account, TLGen_User user) {
         if (user == null || user.self || user.bot || UserObject.isDeleted(user) || MessagesController.isSupportUser(user) || UserObject.isReplyUser(user) || UserObject.isAnonymous(user)) {
             return NONE;
         }
@@ -36,8 +36,8 @@ public class KatStatusDot {
         if (controller.blockePeers.indexOfKey(user.id) >= 0) {
             return LONG_AGO;
         }
-        final TLRPC.UserStatus status = user.status;
-        if (status == null || status instanceof TLRPC.TL_userStatusEmpty) {
+        final TLGen_UserStatus status = user.status;
+        if (status == null || status instanceof TLGen_UserStatus_userStatusEmpty) {
             return LONG_AGO;
         }
         final int now = ConnectionsManager.getInstance(account).getCurrentTime();
@@ -47,13 +47,13 @@ public class KatStatusDot {
         if (status.expires > now) {
             return ONLINE;
         }
-        if (status instanceof TLRPC.TL_userStatusRecently || status.expires == -100) {
+        if (status instanceof TLGen_UserStatus_userStatusRecently || status.expires == -100) {
             return RECENTLY;
         }
-        if (status instanceof TLRPC.TL_userStatusLastWeek || status.expires == -101) {
+        if (status instanceof TLGen_UserStatus_userStatusLastWeek || status.expires == -101) {
             return DAYS;
         }
-        if (status instanceof TLRPC.TL_userStatusLastMonth || status.expires == -102) {
+        if (status instanceof TLGen_UserStatus_userStatusLastMonth || status.expires == -102) {
             return WEEKS;
         }
         if (status.expires > 0) {
@@ -67,7 +67,7 @@ public class KatStatusDot {
     }
 
     /** The status to draw, NONE when the dots are turned off. */
-    public static int shown(int account, TLRPC.User user) {
+    public static int shown(int account, TLGen_User user) {
         return KatConfig.isStatusDots() ? of(account, user) : NONE;
     }
 

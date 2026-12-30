@@ -7,7 +7,7 @@ import android.view.View;
 
 import org.telegram.messenger.KatRoleBadges;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -108,7 +108,7 @@ public class KatGroupCountsActivity extends UniversalFragment {
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
-        final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        final TLGen_Chat chat = getMessagesController().getChat(chatId);
         if (item.id >= ID_TOP_SEE && item.id < ID_TOP_SEND + NAMES.length) {
             final boolean send = item.id >= ID_TOP_SEND;
             KatRoleBadges.setTopRules(currentAccount, chat, send ? KatRoleBadges.whoSeesTop(currentAccount, chatId) : item.id - ID_TOP_SEE, send ? item.id - ID_TOP_SEND : KatRoleBadges.whoSendsTop(currentAccount, chatId));

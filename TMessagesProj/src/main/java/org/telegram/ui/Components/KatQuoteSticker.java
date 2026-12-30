@@ -31,6 +31,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ChatMessageCell;
@@ -58,7 +59,7 @@ public class KatQuoteSticker {
     private static final int[] WIDTHS = {320, 400, 520, 680, 900};
 
     public static boolean canCreate(ChatActivity chat, MessageObject message) {
-        if (chat == null || message == null || message.messageOwner == null || message.contentType != 0 || message.isSponsored()) {
+        if (chat == null || message == null || message.messageOwner == null || message.contentType != org.telegram.ui.Cells.Messages.ChatItemType.MESSAGE || message.isSponsored()) {
             return false;
         }
         if (message.messageOwner instanceof TLRPC.TL_messageService || message.isSending() || message.isSendError() || message.isEditing()) {
@@ -93,7 +94,7 @@ public class KatQuoteSticker {
     private static boolean hasReply(MessageObject message) {
         final MessageObject reply = message.replyMessageObject;
         return reply != null && reply.messageOwner != null && !(reply.messageOwner instanceof TLRPC.TL_messageEmpty)
-            && !(reply.messageOwner.action instanceof TLRPC.TL_messageActionTopicCreate) && message.messageOwner.reply_to != null;
+            && !(reply.messageOwner.action instanceof TLGen_MessageAction_messageActionTopicCreate) && message.messageOwner.reply_to != null;
     }
 
     // ---------- long messages ----------
@@ -210,12 +211,11 @@ public class KatQuoteSticker {
     }
 
     /** A rich message with only its first blocks, up to the limit of letters; a picture or a table counts as some of them. */
-    private static TL_iv.RichMessage cut(TL_iv.RichMessage rich, int maxChars) {
+    private static TLGen_RichMessage cut(TLGen_RichMessage rich, int maxChars) {
         if (rich == null) {
             return null;
         }
-        final TL_iv.RichMessage result = new TL_iv.RichMessage();
-        result.flags = rich.flags;
+        final TLGen_RichMessage result = new TLGen_RichMessage();
         result.rtl = rich.rtl;
         result.part = rich.part;
         result.photos = rich.photos;
@@ -327,7 +327,7 @@ public class KatQuoteSticker {
         private final MessagesController controller;
         private final long chatId;
 
-        Tags(int account, TLRPC.Chat chat) {
+        Tags(int account, TLGen_Chat chat) {
             controller = MessagesController.getInstance(account);
             chatId = chat != null && !ChatObject.isChannelAndNotMegaGroup(chat) ? chat.id : 0;
         }
@@ -395,7 +395,7 @@ public class KatQuoteSticker {
             for (int i = 0; i < messages.size(); i++) {
                 final MessageObject message = messages.get(i);
                 final ChatMessageCell cell = new ChatMessageCell(getContext(), message.currentAccount, false, null, resourcesProvider);
-                final TLRPC.Chat chat = MessagesController.getInstance(message.currentAccount).getChat(-message.getDialogId());
+                final TLGen_Chat chat = MessagesController.getInstance(message.currentAccount).getChat(-message.getDialogId());
                 cell.isChat = true;
                 cell.isMegagroup = ChatObject.isMegagroup(chat);
                 cell.setDelegate(new Tags(message.currentAccount, chat));

@@ -24,6 +24,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.CheckBoxCell;
@@ -46,15 +47,15 @@ public class KatModActions {
     }
 
     /** Whether the user can't delete the message, but the bot's /del does it for them. */
-    public static boolean canDeleteWithBot(int account, TLRPC.Chat chat, MessageObject message) {
+    public static boolean canDeleteWithBot(int account, TLGen_Chat chat, MessageObject message) {
         return chat != null && message != null && message.messageOwner != null && message.getId() > 0
-            && (message.messageOwner.action == null || message.messageOwner.action instanceof TLRPC.TL_messageActionEmpty)
+            && (message.messageOwner.action == null || message.messageOwner.action instanceof TLGen_MessageAction_messageActionEmpty)
             && !ChatObject.isChannelAndNotMegaGroup(chat) && !ChatObject.isMonoForum(chat) && ChatObject.canSendPlain(chat)
             && KatRoleBadges.hasBot(account, chat) && KatRoleBadges.canSanction(account, chat.id, DELETE);
     }
 
     /** Asks before deleting it with the bot; an album goes whole. */
-    public static AlertDialog createDeletion(Context context, TLRPC.Chat chat, MessageObject message, MessageObject.GroupedMessages group, Theme.ResourcesProvider resourcesProvider, Utilities.Callback<String> send) {
+    public static AlertDialog createDeletion(Context context, TLGen_Chat chat, MessageObject message, MessageObject.GroupedMessages group, Theme.ResourcesProvider resourcesProvider, Utilities.Callback<String> send) {
         final ArrayList<Integer> ids = new ArrayList<>();
         if (group != null && ChatObject.isChannel(chat)) {   // (in small groups the bot knows the messages by other ids)
             for (MessageObject other : group.messages) {
@@ -71,10 +72,10 @@ public class KatModActions {
     }
 
     /** The actions this user may take on the author of a message, in the order they are shown. */
-    public static ArrayList<String> actionsFor(int account, TLRPC.Chat chat, TLRPC.ChatFull info, MessageObject message) {
+    public static ArrayList<String> actionsFor(int account, TLGen_Chat chat, TLGen_ChatFull info, MessageObject message) {
         final ArrayList<String> actions = new ArrayList<>();
         if (chat == null || message == null || message.messageOwner == null || message.isOut() || message.getId() <= 0
-            || message.messageOwner.action != null && !(message.messageOwner.action instanceof TLRPC.TL_messageActionEmpty)
+            || message.messageOwner.action != null && !(message.messageOwner.action instanceof TLGen_MessageAction_messageActionEmpty)
             || ChatObject.isChannelAndNotMegaGroup(chat) || ChatObject.isMonoForum(chat) || !ChatObject.canSendPlain(chat)
             || !KatRoleBadges.hasBot(account, chat)) {
             return actions;
@@ -102,11 +103,11 @@ public class KatModActions {
         return actions;
     }
 
-    private static boolean canDelete(int account, TLRPC.Chat chat) {
+    private static boolean canDelete(int account, TLGen_Chat chat) {
         return ChatObject.canUserDoAdminAction(chat, ChatObject.ACTION_DELETE_MESSAGES) || KatRoleBadges.canSanction(account, chat.id, DELETE);
     }
 
-    private static boolean isAdmin(int account, TLRPC.Chat chat, TLRPC.ChatFull info, long userId) {
+    private static boolean isAdmin(int account, TLGen_Chat chat, TLGen_ChatFull info, long userId) {
         if (MessagesController.getInstance(account).getAdminInChannel(userId, chat.id) != null) {
             return true;
         }
@@ -260,7 +261,7 @@ public class KatModActions {
     }
 
     /** Asks before doing it: for how long (a ban or a mute), why, and whether to delete the message too (for those who may). */
-    public static AlertDialog createConfirmation(Context context, int account, TLRPC.Chat chat, MessageObject message, String action, Theme.ResourcesProvider resourcesProvider, Delegate delegate) {
+    public static AlertDialog createConfirmation(Context context, int account, TLGen_Chat chat, MessageObject message, String action, Theme.ResourcesProvider resourcesProvider, Delegate delegate) {
         final String name = DialogObject.getName(account, message.getFromChatId());
         final AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
         builder.setTitle(nameOf(action));

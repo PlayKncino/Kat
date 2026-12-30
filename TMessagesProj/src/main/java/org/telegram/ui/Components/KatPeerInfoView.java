@@ -46,6 +46,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.KatIdCell;
 
@@ -107,9 +108,9 @@ public class KatPeerInfoView extends LinearLayout {
     private static final int GRAY = 0xFF8E8E93;
 
     private final int account;
-    private final TLRPC.Chat group;
-    private final TLRPC.User user;   // one of the two
-    private final TLRPC.Chat chat;
+    private final TLGen_Chat group;
+    private final TLGen_User user;   // one of the two
+    private final TLGen_Chat chat;
     private final KatPeerInfoView original;   // (this one is for the picture to share: the same without buttons nor ids)
     private final Theme.ResourcesProvider resourcesProvider;
     private final KatMessageCounts counts;
@@ -140,7 +141,7 @@ public class KatPeerInfoView extends LinearLayout {
     private int participantRequest;   // (-1: answered)
     private final Runnable tick = this::updateCounts;
 
-    public KatPeerInfoView(Context context, int account, TLRPC.Chat group, TLRPC.User user, TLRPC.Chat chat, Theme.ResourcesProvider resourcesProvider, KatPeerInfoView original) {
+    public KatPeerInfoView(Context context, int account, TLGen_Chat group, TLGen_User user, TLGen_Chat chat, Theme.ResourcesProvider resourcesProvider, KatPeerInfoView original) {
         super(context);
         this.chat = chat;
         this.original = original;
@@ -652,7 +653,7 @@ public class KatPeerInfoView extends LinearLayout {
         return value;
     }
 
-    public void setUserFull(TLRPC.UserFull full) {
+    public void setUserFull(TLGen_UserFull full) {
         if (commonValue != null && full != null) {
             commonValue.setText(String.valueOf(full.common_chats_count));
         }
@@ -668,13 +669,13 @@ public class KatPeerInfoView extends LinearLayout {
 
     private void askParticipant(Runnable done) {
         if (user != null && ChatObject.isChannel(group) && participantRequest == 0) {
-            final TLRPC.TL_channels_getParticipant req = new TLRPC.TL_channels_getParticipant();
+            final TLMethod_channels_getParticipant req = new TLMethod_channels_getParticipant();
             req.channel = MessagesController.getInputChannel(group);
             req.participant = MessagesController.getInputPeer(user);
             participantRequest = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 participantRequest = -1;
-                if (response instanceof TLRPC.TL_channels_channelParticipant) {
-                    participant = ((TLRPC.TL_channels_channelParticipant) response).participant;
+                if (response instanceof TLGen_channels_ChannelParticipant) {
+                    participant = ((TLGen_channels_ChannelParticipant) response).participant;
                     notInGroup = participant instanceof TLRPC.TL_channelParticipantLeft || participant instanceof TLRPC.TL_channelParticipantBanned && participant.left;
                 } else if (error != null && "USER_NOT_PARTICIPANT".equals(error.text)) {
                     notInGroup = true;
@@ -690,7 +691,7 @@ public class KatPeerInfoView extends LinearLayout {
     }
 
     /** The picture to share without the panel: of who is already counted. `done` runs once, on the UI thread (null if it failed). */
-    public static void draw(int account, TLRPC.Chat group, TLRPC.User user, TLRPC.Chat chat, boolean kinds, Utilities.Callback<Bitmap> done) {
+    public static void draw(int account, TLGen_Chat group, TLGen_User user, TLGen_Chat chat, boolean kinds, Utilities.Callback<Bitmap> done) {
         final KatPeerInfoView view = new KatPeerInfoView(ApplicationLoader.applicationContext, account, group, user, chat, null, null);
         view.shareKinds = kinds;
         final ImageReceiver face = new ImageReceiver();
@@ -775,7 +776,7 @@ public class KatPeerInfoView extends LinearLayout {
             }
         } else {
             known = true;
-            final TLRPC.ChatFull full = MessagesController.getInstance(account).getChatFull(group.id);
+            final TLGen_ChatFull full = MessagesController.getInstance(account).getChatFull(group.id);
             if (full != null && full.participants != null) {
                 notInGroup = true;
                 for (TLRPC.ChatParticipant p : full.participants.participants) {

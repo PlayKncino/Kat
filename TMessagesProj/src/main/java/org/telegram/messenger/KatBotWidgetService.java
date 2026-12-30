@@ -22,6 +22,7 @@ import android.widget.RemoteViewsService;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.util.ArrayList;
@@ -370,7 +371,7 @@ class KatBotWidgetFactory implements RemoteViewsService.RemoteViewsFactory, Noti
         }
         if (m.messageOwner.media instanceof TLRPC.TL_messageMediaPoll) {
             // A poll: its question and its answers
-            final TLRPC.Poll poll = ((TLRPC.TL_messageMediaPoll) m.messageOwner.media).poll;
+            final TLGen_Poll poll = ((TLRPC.TL_messageMediaPoll) m.messageOwner.media).poll;
             final SpannableStringBuilder sb = new SpannableStringBuilder();
             if (poll != null && poll.question != null && !TextUtils.isEmpty(poll.question.text)) {
                 line(sb, "📊 " + poll.question.text, 1f, true, null);
@@ -452,9 +453,9 @@ class KatBotWidgetFactory implements RemoteViewsService.RemoteViewsFactory, Noti
                 final SpannableStringBuilder title = new SpannableStringBuilder("▸ ").append(rich(((TL_iv.pageBlockDetails) b).title, link));
                 line(out, title, 1f, false, null);
             } else if (b instanceof TL_iv.pageBlockList) {
-                for (TL_iv.PageListItem item : ((TL_iv.pageBlockList) b).items) {
-                    if (item instanceof TL_iv.TL_pageListItemText) {
-                        line(out, new SpannableStringBuilder("• ").append(rich(((TL_iv.TL_pageListItemText) item).text, link)), 1f, false, null);
+                for (TLGen_PageListItem item : ((TL_iv.pageBlockList) b).items) {
+                    if (item instanceof TLGen_PageListItem_pageListItemText) {
+                        line(out, new SpannableStringBuilder("• ").append(rich(((TLGen_PageListItem_pageListItemText) item).text, link)), 1f, false, null);
                     }
                 }
             } else if (b instanceof TL_iv.pageBlockButtonRow) {

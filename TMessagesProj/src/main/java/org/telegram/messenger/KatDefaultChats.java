@@ -3,7 +3,7 @@ package org.telegram.messenger;
 import android.os.SystemClock;
 import android.util.SparseArray;
 
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 
 import java.util.ArrayList;
@@ -23,11 +23,11 @@ public class KatDefaultChats {
     private static final long[] nextBotLoad = new long[UserConfig.MAX_ACCOUNT_COUNT];
 
     /** Called at the end of the sorting, on the lists just built. */
-    static void apply(int account, MessagesController controller, SparseArray<ArrayList<TLRPC.Dialog>> dialogsByFolder) {
+    static void apply(int account, MessagesController controller, SparseArray<ArrayList<TLGen_Dialog>> dialogsByFolder) {
         if (!UserConfig.getInstance(account).isClientActivated() || KatBotAccount.is(account)) {
             return;
         }
-        ArrayList<TLRPC.Dialog> main = dialogsByFolder.get(0);
+        ArrayList<TLGen_Dialog> main = dialogsByFolder.get(0);
         if ((main == null || main.isEmpty()) && !controller.isDialogsEndReached(0)) {
             return; // the chats are still loading
         }
@@ -43,16 +43,16 @@ public class KatDefaultChats {
         }
     }
 
-    private static void place(MessagesController controller, ArrayList<TLRPC.Dialog> main, long id, boolean onTop) {
+    private static void place(MessagesController controller, ArrayList<TLGen_Dialog> main, long id, boolean onTop) {
         if (!onTop || controller.getUser(id) == null) {
             return;
         }
-        TLRPC.Dialog dialog = controller.dialogs_dict.get(id);
+        TLGen_Dialog dialog = controller.dialogs_dict.get(id);
         if (dialog == null) {
-            dialog = new TLRPC.TL_dialog();
+            dialog = new TLGen_Dialog_dialog();
             dialog.id = id;
-            dialog.notify_settings = new TLRPC.TL_peerNotifySettings();
-            dialog.peer = new TLRPC.TL_peerUser();
+            dialog.notify_settings = new TLGen_PeerNotifySettings_peerNotifySettings();
+            dialog.peer = new TLGen_Peer_peerUser();
             dialog.peer.user_id = id;
         } else if (dialog.folder_id != 0) {
             return; // the user archived it
@@ -62,7 +62,7 @@ public class KatDefaultChats {
                 main.remove(i);
             }
         }
-        final boolean hasArchive = !main.isEmpty() && main.get(0) instanceof TLRPC.TL_dialogFolder;
+        final boolean hasArchive = !main.isEmpty() && main.get(0) instanceof TLGen_Dialog_dialogFolder;
         main.add(hasArchive ? 1 : 0, dialog);
     }
 
@@ -73,7 +73,7 @@ public class KatDefaultChats {
         if (!top || KatBotAccount.is(account)) {
             return false;
         }
-        final TLRPC.Dialog dialog = MessagesController.getInstance(account).dialogs_dict.get(id);
+        final TLGen_Dialog dialog = MessagesController.getInstance(account).dialogs_dict.get(id);
         return dialog == null || dialog.folder_id == 0;
     }
 
@@ -155,7 +155,7 @@ public class KatDefaultChats {
     }
 
     /** The mini app's settings of a group, for its administrators. */
-    public static void openBotGroupSettings(int account, BaseFragment fragment, TLRPC.Chat chat) {
+    public static void openBotGroupSettings(int account, BaseFragment fragment, TLGen_Chat chat) {
         final long botApiId = ChatObject.isChannel(chat) ? -1000000000000L - chat.id : -chat.id;
         openBotApp(account, fragment, "gs_" + botApiId + "_lang"); // "lang" is the first screen, with all of them
     }
@@ -170,9 +170,9 @@ public class KatDefaultChats {
     }
 
     /** The bot, asked for by its username if this account has never seen it; null if it cannot be found. */
-    public static void withBot(int account, Utilities.Callback<TLRPC.User> callback) {
+    public static void withBot(int account, Utilities.Callback<TLGen_User> callback) {
         final MessagesController controller = MessagesController.getInstance(account);
-        final TLRPC.User known = controller.getUser(BOT_ID);
+        final TLGen_User known = controller.getUser(BOT_ID);
         if (known != null && !known.min) {
             callback.run(known);
             return;
@@ -188,7 +188,7 @@ public class KatDefaultChats {
         nextBotLoad[account] = now + RETRY_DELAY;
         final MessagesStorage storage = MessagesStorage.getInstance(account);
         storage.getStorageQueue().postRunnable(() -> {
-            final TLRPC.User cached = storage.getUser(BOT_ID);
+            final TLGen_User cached = storage.getUser(BOT_ID);
             AndroidUtilities.runOnUIThread(() -> {
                 if (cached != null && !cached.min) {
                     controller.putUser(cached, true);

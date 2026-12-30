@@ -17,7 +17,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.LayoutHelper;
@@ -94,7 +94,7 @@ public class SettingsSuggestionCell extends LinearLayout {
     public void setType(int type) {
         currentType = type;
         if (type == TYPE_PHONE) {
-            final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).clientUserId);
+            final TLGen_User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).clientUserId);
             final String phone = PhoneFormat.getInstance().format("+" + user.phone);
             textView.setText(org.telegram.ui.Components.KatSpoiler.of(LocaleController.formatString(R.string.CheckPhoneNumber, phone), phone));   // Kat: under a spoiler
             String text = LocaleController.getString(R.string.CheckPhoneNumberInfo);

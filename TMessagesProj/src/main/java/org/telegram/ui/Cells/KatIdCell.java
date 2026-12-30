@@ -11,7 +11,7 @@ import android.widget.TextView;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.RecyclerListView;
 
@@ -54,7 +54,7 @@ public class KatIdCell extends TextView implements Theme.Colorable {
     }
 
     /** Groups and channels use the Bot API form: -100… for channels and supergroups, -… for basic groups. */
-    public static long getDisplayId(long userId, TLRPC.Chat chat) {
+    public static long getDisplayId(long userId, TLGen_Chat chat) {
         if (chat == null) {
             return userId;
         }
@@ -65,7 +65,7 @@ public class KatIdCell extends TextView implements Theme.Colorable {
      * Telegram only tells the account's own data centre. For everybody else it is the one that stores
      * the profile photo, so it is unknown (0) when there is no visible photo.
      */
-    public static int getDc(int account, TLRPC.User user, TLRPC.Chat chat) {
+    public static int getDc(int account, TLGen_User user, TLGen_Chat chat) {
         if (chat != null) {
             return chat.photo != null ? chat.photo.dc_id : 0;
         }

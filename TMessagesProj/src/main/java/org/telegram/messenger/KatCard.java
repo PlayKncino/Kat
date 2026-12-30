@@ -5,7 +5,7 @@ import android.util.Base64;
 
 import org.json.JSONObject;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -38,7 +38,7 @@ public class KatCard {
     }
 
     /** The same: how many messages someone has, or how many of each type. */
-    public static JSONObject captionOfCount(TLRPC.User user, TLRPC.Chat chat, int total, boolean kinds) {
+    public static JSONObject captionOfCount(TLGen_User user, TLGen_Chat chat, int total, boolean kinds) {
         final JSONObject caption = new JSONObject();
         try {
             caption.put("k", kinds ? "k" : "t").put("n", total)
@@ -66,9 +66,9 @@ public class KatCard {
     }
 
     /** `chat`: the group it goes to, null if none. `done` runs once, on the UI thread. */
-    public static void prepare(int account, File picture, TLRPC.Chat chat, boolean own, boolean top, JSONObject caption, Utilities.Callback<TLRPC.TL_messages_preparedInlineMessage> done) {
+    public static void prepare(int account, File picture, TLGen_Chat chat, boolean own, boolean top, JSONObject caption, Utilities.Callback<TLGen_messages_PreparedInlineMessage> done) {
         final boolean[] finished = new boolean[1];
-        final Utilities.Callback<TLRPC.TL_messages_preparedInlineMessage> finish = result -> AndroidUtilities.runOnUIThread(() -> {
+        final Utilities.Callback<TLGen_messages_PreparedInlineMessage> finish = result -> AndroidUtilities.runOnUIThread(() -> {
             if (!finished[0]) {
                 finished[0] = true;
                 done.run(result);
@@ -88,16 +88,16 @@ public class KatCard {
         }
         post(account, picture, "km_card", "card ", "", extra, answer -> {
             final String id = answer == null ? "" : answer.optString("id");
-            final TLRPC.User bot = MessagesController.getInstance(account).getUser(KatDefaultChats.BOT_ID);
+            final TLGen_User bot = MessagesController.getInstance(account).getUser(KatDefaultChats.BOT_ID);
             if (id.isEmpty() || bot == null) {
                 finish.run(null);
                 return;
             }
-            final TLRPC.TL_messages_getPreparedInlineMessage get = new TLRPC.TL_messages_getPreparedInlineMessage();
+            final TLMethod_messages_getPreparedInlineMessage get = new TLMethod_messages_getPreparedInlineMessage();
             get.bot = MessagesController.getInstance(account).getInputUser(bot);
             get.id = id;
             ConnectionsManager.getInstance(account).sendRequest(get, (res, err) -> {
-                finish.run(res instanceof TLRPC.TL_messages_preparedInlineMessage ? (TLRPC.TL_messages_preparedInlineMessage) res : null);
+                finish.run(res instanceof TLGen_messages_PreparedInlineMessage ? (TLGen_messages_PreparedInlineMessage) res : null);
             });
         });
     }
@@ -122,29 +122,29 @@ public class KatCard {
                 return;
             }
             final MessagesController controller = MessagesController.getInstance(account);
-            final TLRPC.TL_messages_requestMainWebView req = new TLRPC.TL_messages_requestMainWebView();
+            final TLMethod_messages_requestMainWebView req = new TLMethod_messages_requestMainWebView();
             req.bot = controller.getInputUser(bot);
             req.peer = controller.getInputPeer(bot.id);
             req.platform = "android";
             ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
-                if (!(response instanceof TLRPC.TL_webViewResultUrl)) {
+                if (!(response instanceof TLGen_WebViewResult)) {
                     done.run(null);
                     return;
                 }
-                final String url = ((TLRPC.TL_webViewResultUrl) response).url;
+                final String url = ((TLGen_WebViewResult) response).url;
                 Utilities.globalQueue.postRunnable(() -> done.run(upload(UserConfig.getInstance(account).getClientUserId(), url, picture, action, before, after, extra)));
             });
         });
     }
 
     /** Whether this user may send bots' inline results here: the group may have them off, for everyone or for this user. */
-    public static boolean canSendInline(TLRPC.Chat chat) {
+    public static boolean canSendInline(TLGen_Chat chat) {
         return ChatObject.hasAdminRights(chat) || ChatObject.isIgnoredChatRestrictionsForBoosters(chat)
             || !(chat.default_banned_rights != null && chat.default_banned_rights.send_inline || chat.banned_rights != null && chat.banned_rights.send_inline);
     }
 
     /** What SendMessagesHelper needs to send it as the bot's result. */
-    public static HashMap<String, String> params(TLRPC.TL_messages_preparedInlineMessage prepared) {
+    public static HashMap<String, String> params(TLGen_messages_PreparedInlineMessage prepared) {
         final HashMap<String, String> params = new HashMap<>();
         params.put("id", prepared.result.id);
         params.put("query_id", "" + prepared.query_id);

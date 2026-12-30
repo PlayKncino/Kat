@@ -11,6 +11,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Cells.TextCell;
@@ -51,7 +52,7 @@ public class KatGroupBotCell extends TextCell {
         });
     }
 
-    public static boolean isAvailable(TLRPC.Chat chat) {
+    public static boolean isAvailable(TLGen_Chat chat) {
         return ChatObject.hasAdminRights(chat) && !ChatObject.isChannelAndNotMegaGroup(chat) && !ChatObject.isCommunity(chat);
     }
 
@@ -66,7 +67,7 @@ public class KatGroupBotCell extends TextCell {
     /** Asks whether the bot is in the group; the row keeps what it knew meanwhile. */
     public void check() {
         final int check = ++lastCheck;
-        final TLRPC.Chat chat = getChat();
+        final TLGen_Chat chat = getChat();
         if (!isAvailable(chat)) {
             return;
         }
@@ -82,15 +83,15 @@ public class KatGroupBotCell extends TextCell {
                 setState(STATE_UNKNOWN);
                 return;
             }
-            final TLRPC.TL_channels_getParticipant req = new TLRPC.TL_channels_getParticipant();
+            final TLMethod_channels_getParticipant req = new TLMethod_channels_getParticipant();
             req.channel = MessagesController.getInputChannel(chat);
             req.participant = MessagesController.getInputPeer(bot);
             ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                 if (check != lastCheck) {
                     return;
                 }
-                if (res instanceof TLRPC.TL_channels_channelParticipant) {
-                    setState(stateOf(((TLRPC.TL_channels_channelParticipant) res).participant));
+                if (res instanceof TLGen_channels_ChannelParticipant) {
+                    setState(stateOf(((TLGen_channels_ChannelParticipant) res).participant));
                 } else {
                     setState(err != null && "USER_NOT_PARTICIPANT".equals(err.text) ? STATE_ABSENT : STATE_UNKNOWN);
                 }
@@ -99,11 +100,11 @@ public class KatGroupBotCell extends TextCell {
     }
 
     /** Basic groups: their members come with the group's info. */
-    public void setInfo(TLRPC.ChatFull info) {
+    public void setInfo(TLGen_ChatFull info) {
         if (ChatObject.isChannel(getChat())) {
             return;
         }
-        if (info == null || info.participants == null || info.participants instanceof TLRPC.TL_chatParticipantsForbidden) {
+        if (info == null || info.participants == null || info.participants instanceof TLGen_ChatParticipants_chatParticipantsForbidden) {
             setState(STATE_UNKNOWN);
             return;
         }
@@ -148,7 +149,7 @@ public class KatGroupBotCell extends TextCell {
         if (fragment.getParentActivity() == null || !fragment.isLastFragment()) {
             return;
         }
-        final TLRPC.Chat chat = getChat();
+        final TLGen_Chat chat = getChat();
         if (state == STATE_ADMIN || state == STATE_UNKNOWN) { // not known (no connection): the mini app tells
             KatDefaultChats.openBotGroupSettings(account, fragment, chat);
             return;
@@ -184,13 +185,13 @@ public class KatGroupBotCell extends TextCell {
                 }
 
                 @Override
-                public void didChangeOwner(TLRPC.User user) {}
+                public void didChangeOwner(TLGen_User user) {}
             });
             fragment.presentFragment(rights);
         });
     }
 
-    private TLRPC.Chat getChat() {
+    private TLGen_Chat getChat() {
         return MessagesController.getInstance(account).getChat(chatId);
     }
 }

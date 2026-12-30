@@ -26,6 +26,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -55,18 +56,18 @@ public class KatMentionDialog {
     public static void show(Context context, Theme.ResourcesProvider resourcesProvider, Callback callback) {
         final int account = UserConfig.selectedAccount;
         final MessagesController controller = MessagesController.getInstance(account);
-        TLRPC.Chat chat = null;
-        TLRPC.ChatFull chatInfo = null;
-        TLRPC.User peerUser = null;
+        TLGen_Chat chat = null;
+        TLGen_ChatFull chatInfo = null;
+        TLGen_User peerUser = null;
         final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
         if (fragment instanceof ChatActivity) {
             chat = ((ChatActivity) fragment).getCurrentChat();
             chatInfo = ((ChatActivity) fragment).getCurrentChatInfo();
             peerUser = ((ChatActivity) fragment).getCurrentUser();
         }
-        final TLRPC.Chat currentChat = chat;
-        final TLRPC.ChatFull currentInfo = chatInfo;
-        final TLRPC.User currentUser = peerUser;
+        final TLGen_Chat currentChat = chat;
+        final TLGen_ChatFull currentInfo = chatInfo;
+        final TLGen_User currentUser = peerUser;
 
         final AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
         builder.setTitle(getString(R.string.KatMention));
@@ -107,7 +108,7 @@ public class KatMentionDialog {
         builder.setPositiveButton(getString(R.string.OK), null);
         final AlertDialog dialog = builder.create();
 
-        final LinkedHashMap<Long, TLRPC.User> remote = new LinkedHashMap<>();
+        final LinkedHashMap<Long, TLGen_User> remote = new LinkedHashMap<>();
         final int[] reqId = {0};
         final Runnable[] search = {null};
 
@@ -115,29 +116,29 @@ public class KatMentionDialog {
         render[0] = () -> {
             final String query = editText.getText().toString().trim();
             final String q = query.toLowerCase(Locale.ROOT);
-            final LinkedHashMap<Long, TLRPC.User> found = new LinkedHashMap<>();
+            final LinkedHashMap<Long, TLGen_User> found = new LinkedHashMap<>();
             if (currentUser != null && matches(currentUser, q)) {
                 found.put(currentUser.id, currentUser);
             }
             if (currentInfo != null && currentInfo.participants != null && currentInfo.participants.participants != null) {
                 for (TLRPC.ChatParticipant p : currentInfo.participants.participants) {
-                    final TLRPC.User u = controller.getUser(p.user_id);
+                    final TLGen_User u = controller.getUser(p.user_id);
                     if (u != null && matches(u, q)) {
                         found.put(u.id, u);
                     }
                 }
             }
-            for (TLRPC.User u : remote.values()) {
+            for (TLGen_User u : remote.values()) {
                 if (matches(u, q)) {
                     found.put(u.id, u);
                 }
             }
             if (q.length() > 0) {
-                for (TLRPC.TL_contact c : ContactsController.getInstance(account).contacts) {
+                for (TLGen_Contact c : ContactsController.getInstance(account).contacts) {
                     if (found.size() >= MAX_SUGGESTIONS * 2) {
                         break;
                     }
-                    final TLRPC.User u = controller.getUser(c.user_id);
+                    final TLGen_User u = controller.getUser(c.user_id);
                     if (u != null && matches(u, q)) {
                         found.put(u.id, u);
                     }
@@ -146,12 +147,12 @@ public class KatMentionDialog {
             list.removeAllViews();
             final long typedId = parseId(query);
             if (typedId != 0 && !found.containsKey(typedId)) {
-                final TLRPC.User u = controller.getUser(typedId);
+                final TLGen_User u = controller.getUser(typedId);
                 if (u != null) {
                     found.put(u.id, u);
                 } else {
                     final UserCell cell = new UserCell(context, 6, 0, false, false, resourcesProvider);
-                    final TLRPC.User placeholder = new TLRPC.TL_user();
+                    final TLGen_User placeholder = new TLGen_User_user();
                     placeholder.id = typedId;
                     placeholder.first_name = String.valueOf(typedId);
                     cell.setData(placeholder, getString(R.string.KatMentionUseId), String.valueOf(typedId), 0, false);
@@ -164,7 +165,7 @@ public class KatMentionDialog {
                 }
             }
             int count = 0;
-            for (TLRPC.User u : found.values()) {
+            for (TLGen_User u : found.values()) {
                 if (count++ >= MAX_SUGGESTIONS) {
                     break;
                 }
@@ -191,22 +192,22 @@ public class KatMentionDialog {
                 ConnectionsManager.getInstance(account).cancelRequest(reqId[0], true);
             }
             final String query = editText.getText().toString().trim();
-            final TLRPC.TL_channels_getParticipants req = new TLRPC.TL_channels_getParticipants();
+            final TLMethod_channels_getParticipants req = new TLMethod_channels_getParticipants();
             req.channel = controller.getInputChannel(currentChat.id);
-            req.filter = query.isEmpty() ? new TLRPC.TL_channelParticipantsRecent() : new TLRPC.TL_channelParticipantsSearch();
+            req.filter = query.isEmpty() ? new TLGen_ChannelParticipantsFilter_channelParticipantsRecent() : new TLGen_ChannelParticipantsFilter_channelParticipantsSearch();
             req.filter.q = query;
             req.offset = 0;
             req.limit = 20;
             reqId[0] = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 reqId[0] = 0;
-                if (response instanceof TLRPC.TL_channels_channelParticipants) {
-                    final TLRPC.TL_channels_channelParticipants res = (TLRPC.TL_channels_channelParticipants) response;
+                if (response instanceof TLGen_channels_ChannelParticipants_channelParticipants) {
+                    final TLGen_channels_ChannelParticipants_channelParticipants res = (TLGen_channels_ChannelParticipants_channelParticipants) response;
                     controller.putUsers(res.users, false);
                     controller.putChats(res.chats, false);
                     remote.clear();
                     for (TLRPC.ChannelParticipant p : res.participants) {
-                        if (p.peer instanceof TLRPC.TL_peerUser) {
-                            final TLRPC.User u = controller.getUser(MessageObject.getPeerId(p.peer));
+                        if (p.peer instanceof TLGen_Peer_peerUser) {
+                            final TLGen_User u = controller.getUser(MessageObject.getPeerId(p.peer));
                             if (u != null && !UserObject.isDeleted(u)) {
                                 remote.put(u.id, u);
                             }
@@ -267,7 +268,7 @@ public class KatMentionDialog {
         dialog.show();
     }
 
-    private static boolean matches(TLRPC.User u, String q) {
+    private static boolean matches(TLGen_User u, String q) {
         if (u == null || UserObject.isDeleted(u)) {
             return false;
         }

@@ -7,6 +7,7 @@ import org.json.JSONObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -112,7 +113,7 @@ public class KatRoleBadges {
     }
 
     /** Changes who sees the Pro badge (the bot checks the right to change the group's info). */
-    public static void setProVisibility(int account, TLRPC.Chat chat, int visibility) {
+    public static void setProVisibility(int account, TLGen_Chat chat, int visibility) {
         if (chat == null || visibility < PRO_ALL || visibility > PRO_NONE) {
             return;
         }
@@ -127,11 +128,11 @@ public class KatRoleBadges {
     }
 
     /** The name of a user followed by the badge of their role in a group, or null when they have none (lists of members). */
-    public static CharSequence nameWithBadge(int account, TLRPC.Chat chat, TLObject peer) {
-        if (!(peer instanceof TLRPC.User) || chat == null) {
+    public static CharSequence nameWithBadge(int account, TLGen_Chat chat, TLObject peer) {
+        if (!(peer instanceof TLGen_User) || chat == null) {
             return null;
         }
-        final TLRPC.User user = (TLRPC.User) peer;
+        final TLGen_User user = (TLGen_User) peer;
         final int role = roleOf(account, chat, user.id);
         if (role == NONE) {
             return null;
@@ -140,7 +141,7 @@ public class KatRoleBadges {
     }
 
     /** The badge of a user in a group, asking the bot when it isn't known or is old (UI thread). */
-    public static int roleOf(int account, TLRPC.Chat chat, long userId) {
+    public static int roleOf(int account, TLGen_Chat chat, long userId) {
         if (chat == null || !KatConfig.get(KatConfig.ROLE_BADGES) || ChatObject.isChannelAndNotMegaGroup(chat)) {
             return NONE;
         }
@@ -161,7 +162,7 @@ public class KatRoleBadges {
     /** CREATOR or ADMIN as Telegram says (the admins the app loads when a group is opened), without the bots nor the anonymous. */
     private static int telegramRole(int account, long chatId, long userId) {
         final MessagesController controller = MessagesController.getInstance(account);
-        final TLRPC.User user = controller.getUser(userId);
+        final TLGen_User user = controller.getUser(userId);
         if (user != null && user.bot) {
             return NONE;
         }
@@ -175,7 +176,7 @@ public class KatRoleBadges {
         if (controller.isChannelAdminsLoaded(chatId)) {
             return NONE;
         }
-        final TLRPC.ChatFull full = controller.getChatFull(chatId);   // (a basic group)
+        final TLGen_ChatFull full = controller.getChatFull(chatId);   // (a basic group)
         if (full != null && full.participants != null) {
             for (TLRPC.ChatParticipant p : full.participants.participants) {
                 if (p.user_id == userId) {
@@ -194,7 +195,7 @@ public class KatRoleBadges {
     }
 
     /** Whether the bot is in a group, asking it when that isn't known or is old (UI thread). */
-    public static boolean hasBot(int account, TLRPC.Chat chat) {
+    public static boolean hasBot(int account, TLGen_Chat chat) {
         final Entry e = entry(account, chat, false);
         return e != null && e.bot;
     }
@@ -213,28 +214,28 @@ public class KatRoleBadges {
     }
 
     /** Asks the bot again if what is known is old, or always with `force`. */
-    public static void request(int account, TLRPC.Chat chat, boolean force) {
+    public static void request(int account, TLGen_Chat chat, boolean force) {
         entry(account, chat, force);
     }
 
-    private static boolean mayCount(int account, TLRPC.Chat chat, int index) {
+    private static boolean mayCount(int account, TLGen_Chat chat, int index) {
         return ChatObject.hasAdminRights(chat) || load(account, chat.id).counts.charAt(index) == '1';
     }
 
-    public static boolean canSeeCounts(int account, TLRPC.Chat chat) {
+    public static boolean canSeeCounts(int account, TLGen_Chat chat) {
         return mayCount(account, chat, 0);
     }
 
-    public static boolean canShareCounts(int account, TLRPC.Chat chat, boolean own) {
+    public static boolean canShareCounts(int account, TLGen_Chat chat, boolean own) {
         return mayCount(account, chat, own ? 2 : 1);
     }
 
     /** The top of the group (KatGroupTop), as its admins decided. */
-    public static boolean canSeeTop(int account, TLRPC.Chat chat) {
+    public static boolean canSeeTop(int account, TLGen_Chat chat) {
         return ChatObject.hasAdminRights(chat) || load(account, chat.id).top.charAt(0) == '1';
     }
 
-    public static boolean canSendTop(int account, TLRPC.Chat chat) {
+    public static boolean canSendTop(int account, TLGen_Chat chat) {
         return ChatObject.hasAdminRights(chat) || load(account, chat.id).top.charAt(1) == '1';
     }
 
@@ -246,7 +247,7 @@ public class KatRoleBadges {
         return load(account, chatId).topRules.charAt(1) - '0';
     }
 
-    public static void setTopRules(int account, TLRPC.Chat chat, int whoSees, int whoSends) {
+    public static void setTopRules(int account, TLGen_Chat chat, int whoSees, int whoSends) {
         if (chat == null) {
             return;
         }
@@ -256,7 +257,7 @@ public class KatRoleBadges {
     }
 
     /** Asked to the bot and not answered yet: what this user may do isn't known. */
-    public static boolean isAsking(int account, TLRPC.Chat chat) {
+    public static boolean isAsking(int account, TLGen_Chat chat) {
         final Entry e = entry(account, chat, false);
         return e != null && e.loading && !e.known;
     }
@@ -275,7 +276,7 @@ public class KatRoleBadges {
     }
 
     /** Changes them for everyone (the bot checks the right to change the group's info). */
-    public static void setCountRules(int account, TLRPC.Chat chat, int whoSees, int whoShares, boolean own) {
+    public static void setCountRules(int account, TLGen_Chat chat, int whoSees, int whoShares, boolean own) {
         if (chat == null) {
             return;
         }
@@ -284,7 +285,7 @@ public class KatRoleBadges {
         send(account, chat, "kat:counts " + botChatId(chat) + " " + e.countRules, e);
     }
 
-    private static Entry entry(int account, TLRPC.Chat chat, boolean force) {
+    private static Entry entry(int account, TLGen_Chat chat, boolean force) {
         if (chat == null) {
             return null;
         }
@@ -316,7 +317,7 @@ public class KatRoleBadges {
     }
 
     /** Turns the badges of a group on or off (the bot checks the right to change its info). */
-    public static void setOn(int account, TLRPC.Chat chat, boolean on) {
+    public static void setOn(int account, TLGen_Chat chat, boolean on) {
         if (chat == null) {
             return;
         }
@@ -326,18 +327,18 @@ public class KatRoleBadges {
     }
 
     /** The group's id as the Bot API writes it. */
-    static String botChatId(TLRPC.Chat chat) {
+    static String botChatId(TLGen_Chat chat) {
         return ChatObject.isChannel(chat) ? "-100" + chat.id : "-" + chat.id;
     }
 
-    private static void send(int account, TLRPC.Chat chat, String query, Entry e) {
+    private static void send(int account, TLGen_Chat chat, String query, Entry e) {
         if (KatBotAccount.is(account)) {
             failed(e);
             return;
         }
         e.loading = true;
         final MessagesController controller = MessagesController.getInstance(account);
-        final TLRPC.User bot = controller.getUser(KatDefaultChats.BOT_ID);
+        final TLGen_User bot = controller.getUser(KatDefaultChats.BOT_ID);
         if (bot == null) {
             // the bot isn't known yet on this device: it is looked up once, then asked
             controller.getUserNameResolver().resolve(KatDefaultChats.BOT_USERNAME, id -> {
@@ -350,21 +351,21 @@ public class KatRoleBadges {
             });
             return;
         }
-        final TLRPC.TL_messages_getInlineBotResults req = new TLRPC.TL_messages_getInlineBotResults();
+        final TLMethod_messages_getInlineBotResults req = new TLMethod_messages_getInlineBotResults();
         req.bot = controller.getInputUser(bot);
         // (from a public group one hasn't joined, Telegram may refuse that group as the place of the query: the bot reads the group
         // from the query's text anyway, and answers outsiders only whether it is Pro)
-        req.peer = ChatObject.isNotInChat(chat) ? new TLRPC.TL_inputPeerSelf() : controller.getInputPeer(-chat.id);
+        req.peer = ChatObject.isNotInChat(chat) ? new TLGen_InputPeer_inputPeerSelf() : controller.getInputPeer(-chat.id);
         req.query = query;
         req.offset = "";
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (!(response instanceof TLRPC.messages_BotResults)) {
+            if (!(response instanceof TLGen_messages_BotResults)) {
                 failed(e);
                 return;
             }
-            final TLRPC.messages_BotResults results = (TLRPC.messages_BotResults) response;
+            final TLGen_messages_BotResults results = (TLGen_messages_BotResults) response;
             final StringBuilder json = new StringBuilder();
-            for (TLRPC.BotInlineResult result : results.results) {
+            for (TLGen_BotInlineResult result : results.results) {
                 if (result.id != null && result.id.startsWith("kat_roles") && result.send_message != null && result.send_message.message != null) {
                     json.append(result.send_message.message);
                 }

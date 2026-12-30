@@ -38,7 +38,7 @@ donde Telegram las bloquea, y `StarsController.openPaymentForm` rechaza los pago
 
 ## Versión
 
-La de Telegram más un número de Kat: `13.4.6.0`. Está en `gradle.properties`: `KAT_VERSION` (de 0 a 99) se queda en 0 hasta que la
+La de Telegram más un número de Kat: `13.5.0.0`. Está en `gradle.properties`: `KAT_VERSION` (de 0 a 99) se queda en 0 hasta que la
 app sea pública; desde entonces sube uno con cada actualización publicada y vuelve a 0 al cambiar `APP_VERSION_NAME` y `APP_VERSION_CODE`. El código interno que exige
 Google Play (`7421` + `00` + un dígito) sale solo y siempre va en aumento.
 
@@ -134,3 +134,8 @@ Los textos de Kat están en español, inglés, árabe, portugués (Brasil), ruso
     git merge origin/master
     git submodule update --init --recursive --depth=1
     java Tools/KatBrand.java
+
+Después de unir, el código propio de Kat que use nombres viejos de clases TL (`TLRPC.TL_messages_getHistory`, `TLRPC.User`…) se pasa a
+los generados (`TLMethod_messages_getHistory`, `TLGen_User`) con `node Tools/kat-tl-names.cjs` (la misma herramienta que
+`Tools/tl_method_names.py` de Telegram, sin Python). Si Telegram agrega algo que Kat ya tenía, se queda lo de Telegram y solo
+se pasan a él las opciones de Kat que no tenga. El número de Kat (`KAT_VERSION`) vuelve a 0.

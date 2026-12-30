@@ -6,6 +6,7 @@ import android.text.TextUtils;
 
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -56,8 +57,8 @@ public class KatMessageCounts {
     private static KatMessageCounts running;   // (whose types are being counted)
 
     private final int account;
-    private final TLRPC.Chat chat;
-    private final TLRPC.InputPeer from;
+    private final TLGen_Chat chat;
+    private final TLGen_InputPeer from;
     private final String key;
     private final long peerId;
 
@@ -88,7 +89,7 @@ public class KatMessageCounts {
     private int batch;   // (the answers of an older one are ignored)
     private boolean failed;
 
-    private KatMessageCounts(int account, TLRPC.Chat chat, long peerId, String key, String text) {
+    private KatMessageCounts(int account, TLGen_Chat chat, long peerId, String key, String text) {
         this.peerId = peerId;
         this.account = account;
         this.chat = chat;
@@ -99,7 +100,7 @@ public class KatMessageCounts {
     }
 
     /** The counts of a user or a channel (its dialog id) in a group. UI thread. */
-    public static KatMessageCounts of(int account, TLRPC.Chat chat, long peerId) {
+    public static KatMessageCounts of(int account, TLGen_Chat chat, long peerId) {
         final String key = UserConfig.getInstance(account).getClientUserId() + "_" + chat.id + "_" + peerId;
         KatMessageCounts counts = cache.get(key);
         if (counts == null) {
@@ -183,8 +184,8 @@ public class KatMessageCounts {
             return "";
         }
         final MessagesController controller = MessagesController.getInstance(running.account);
-        final TLRPC.User user = running.peerId > 0 ? controller.getUser(running.peerId) : null;
-        final TLRPC.Chat from = running.peerId < 0 ? controller.getChat(-running.peerId) : null;
+        final TLGen_User user = running.peerId > 0 ? controller.getUser(running.peerId) : null;
+        final TLGen_Chat from = running.peerId < 0 ? controller.getChat(-running.peerId) : null;
         return (user != null ? UserObject.getUserName(user) : from != null ? from.title : "ID " + running.peerId).replace("*", "");
     }
 
@@ -468,18 +469,18 @@ public class KatMessageCounts {
         return 1 + now % 1_000_000;
     }
 
-    private TLRPC.TL_messages_search search() {
-        final TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
+    private TLMethod_messages_search search() {
+        final TLMethod_messages_search req = new TLMethod_messages_search();
         req.peer = MessagesController.getInputPeer(chat);
         req.from_id = from;
         req.saved_reaction = null;
         req.q = "";
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
         return req;
     }
 
     private void askPeriod(int period) {
-        final TLRPC.TL_messages_search req = search();
+        final TLMethod_messages_search req = search();
         req.limit = 1;
         if (period == TOTAL) {
             req.min_date = anyDate();
@@ -504,7 +505,7 @@ public class KatMessageCounts {
 
     /** A page of what was sent after `newest`. */
     private void askNewer() {
-        final TLRPC.TL_messages_search req = search();
+        final TLMethod_messages_search req = search();
         req.limit = PAGE;
         req.min_id = newest;
         req.min_date = anyDate();
@@ -550,9 +551,9 @@ public class KatMessageCounts {
             newSearch();
         }
         final int count = 1;
-        final ArrayList<TLRPC.TL_messages_search> pages = new ArrayList<>();
+        final ArrayList<TLMethod_messages_search> pages = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            final TLRPC.TL_messages_search req = search();
+            final TLMethod_messages_search req = search();
             req.limit = PAGE;
             req.max_date = searchDate;
             req.min_date = searchDate == 0 ? anyDate() : 0;
@@ -594,14 +595,14 @@ public class KatMessageCounts {
         });
     }
 
-    private static int countOf(TLRPC.messages_Messages res) {
-        return res instanceof TLRPC.TL_messages_messages ? res.messages.size() : Math.max(res.count, res.messages.size());
+    private static int countOf(TLGen_messages_Messages res) {
+        return res instanceof TLGen_messages_Messages_messages ? res.messages.size() : Math.max(res.count, res.messages.size());
     }
 
     /** Sends the requests at once, and gives their answers once they are all there. */
-    private void send(List<TLRPC.TL_messages_search> reqs, Utilities.Callback<TLRPC.messages_Messages[]> onDone) {
+    private void send(List<TLMethod_messages_search> reqs, Utilities.Callback<TLGen_messages_Messages[]> onDone) {
         final int current = ++batch;
-        final TLRPC.messages_Messages[] answers = new TLRPC.messages_Messages[reqs.size()];
+        final TLGen_messages_Messages[] answers = new TLGen_messages_Messages[reqs.size()];
         final int[] left = {answers.length};
         final String[] problem = {null};
         for (int i = 0; i < answers.length; i++) {
@@ -610,8 +611,8 @@ public class KatMessageCounts {
                 if (current != batch) {
                     return;
                 }
-                if (response instanceof TLRPC.messages_Messages) {
-                    answers[index] = (TLRPC.messages_Messages) response;
+                if (response instanceof TLGen_messages_Messages) {
+                    answers[index] = (TLGen_messages_Messages) response;
                 } else {
                     final String text = error == null || error.text == null ? "" : error.text;
                     if (BuildVars.DEBUG_VERSION) {
@@ -664,7 +665,7 @@ public class KatMessageCounts {
 
     private static int kindOf(TLRPC.Message message) {
         final TLRPC.MessageMedia media = message.media;
-        if (message.action != null && !(message.action instanceof TLRPC.TL_messageActionEmpty)) {
+        if (message.action != null && !(message.action instanceof TLGen_MessageAction_messageActionEmpty)) {
             return OTHER;
         }
         if (media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage) {

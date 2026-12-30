@@ -29,6 +29,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
@@ -295,7 +296,7 @@ public class KatChatSwitcher extends FrameLayout {
 
         final long here = fragment.getDialogId();
         final MessagesController controller = MessagesController.getInstance(account);
-        for (TLRPC.Dialog d : controller.getDialogs(0)) {
+        for (TLGen_Dialog d : controller.getDialogs(0)) {
             if (dialogs.size() >= MAX) break;
             if (d == null || d.id == here || DialogObject.isFolderDialogId(d.id)) continue;
             if (org.telegram.messenger.KatChatLock.isHidden(account, d.id)) continue;   // (hidden chats: only in ⋮ > Hidden chats)
@@ -347,7 +348,7 @@ public class KatChatSwitcher extends FrameLayout {
         image.setRoundRadius(dp(SIZE / 2f));
         final AvatarDrawable avatar = new AvatarDrawable();
         final TLObject peer = peer(controller, id);
-        if (peer instanceof TLRPC.User && UserObject.isUserSelf((TLRPC.User) peer)) {
+        if (peer instanceof TLGen_User && UserObject.isUserSelf((TLGen_User) peer)) {
             avatar.setAvatarType(AvatarDrawable.AVATAR_TYPE_SAVED);
             image.setImageDrawable(avatar);
         } else {
@@ -363,7 +364,7 @@ public class KatChatSwitcher extends FrameLayout {
             }
         });
 
-        final TLRPC.Dialog dialog = controller.dialogs_dict.get(id);
+        final TLGen_Dialog dialog = controller.dialogs_dict.get(id);
         final int unread = dialog == null ? 0 : dialog.unread_count;
         if (unread > 0) {
             final TextView badge = new TextView(context);
@@ -387,14 +388,14 @@ public class KatChatSwitcher extends FrameLayout {
     }
 
     private static String nameOf(MessagesController controller, long id, TLObject peer) {
-        if (peer instanceof TLRPC.User) {
-            final TLRPC.User user = (TLRPC.User) peer;
+        if (peer instanceof TLGen_User) {
+            final TLGen_User user = (TLGen_User) peer;
             if (UserObject.isUserSelf(user) && !DialogObject.isEncryptedDialog(id)) {
                 return LocaleController.getString(R.string.SavedMessages);
             }
             return UserObject.getUserName(user);
         }
-        return peer instanceof TLRPC.Chat ? ((TLRPC.Chat) peer).title : "";
+        return peer instanceof TLGen_Chat ? ((TLGen_Chat) peer).title : "";
     }
 
     // ---------- layout ----------

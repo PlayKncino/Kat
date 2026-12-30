@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,7 +31,7 @@ public class KatGroupSpan {
     private static final HashMap<String, Span> spans = new HashMap<>();
 
     /** The periods it has; `done` runs once, on the UI thread (now, if they are known). */
-    public static void get(int account, TLRPC.Chat chat, Utilities.Callback<boolean[]> done) {
+    public static void get(int account, TLGen_Chat chat, Utilities.Callback<boolean[]> done) {
         final String key = account + "_" + chat.id;
         Span span = spans.get(key);
         if (span == null) {
@@ -71,7 +72,7 @@ public class KatGroupSpan {
             }
         };
         // the newest message
-        final TLRPC.TL_messages_getHistory newest = new TLRPC.TL_messages_getHistory();
+        final TLMethod_messages_getHistory newest = new TLMethod_messages_getHistory();
         newest.peer = MessagesController.getInputPeer(chat);
         newest.limit = 1;
         ConnectionsManager.getInstance(account).sendRequest(newest, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -86,7 +87,7 @@ public class KatGroupSpan {
             return;
         }
         // and the first one: the oldest after the id 1
-        final TLRPC.TL_messages_getHistory oldest = new TLRPC.TL_messages_getHistory();
+        final TLMethod_messages_getHistory oldest = new TLMethod_messages_getHistory();
         oldest.peer = MessagesController.getInputPeer(chat);
         oldest.offset_id = 1;
         oldest.add_offset = -1;
@@ -135,10 +136,10 @@ public class KatGroupSpan {
     }
 
     private static int dateOf(org.telegram.tgnet.TLObject response) {
-        if (!(response instanceof TLRPC.messages_Messages)) {
+        if (!(response instanceof TLGen_messages_Messages)) {
             return 0;
         }
-        for (TLRPC.Message message : ((TLRPC.messages_Messages) response).messages) {
+        for (TLRPC.Message message : ((TLGen_messages_Messages) response).messages) {
             if (!(message instanceof TLRPC.TL_messageEmpty) && message.date > 0) {
                 return message.date;
             }
@@ -146,7 +147,7 @@ public class KatGroupSpan {
         return 0;
     }
 
-    private static String prefKey(int account, TLRPC.Chat chat) {
+    private static String prefKey(int account, TLGen_Chat chat) {
         return "first_" + UserConfig.getInstance(account).getClientUserId() + "_" + chat.id;
     }
 

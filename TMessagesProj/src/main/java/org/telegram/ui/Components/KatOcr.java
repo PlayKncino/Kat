@@ -28,6 +28,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 
 import java.util.ArrayList;
+import org.telegram.tlgen.*;
 
 /**
  * Kat: text in images (OCR), as the media viewer offers it — holding a photo, or a paused video, or its ⋮. On the
@@ -474,7 +475,7 @@ public final class KatOcr {
         // (in requests of 20 blocks)
         private void translateFrom(int start) {
             final int account = org.telegram.messenger.UserConfig.selectedAccount;
-            final org.telegram.tgnet.TLRPC.TL_messages_translateText req = new org.telegram.tgnet.TLRPC.TL_messages_translateText();
+            final TLMethod_messages_translateText req = new TLMethod_messages_translateText();
             req.flags |= 2;
             final int end = Math.min(blocks.size(), start + 20);
             for (int i = start; i < end; i++) {
@@ -485,8 +486,8 @@ public final class KatOcr {
             req.to_lang = org.telegram.messenger.TranslateController.normalizeLanguage(TranslateAlert2.getToLanguage());
             org.telegram.tgnet.ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                 if (closing) return;
-                if (res instanceof org.telegram.tgnet.TLRPC.TL_messages_translateResult && ((org.telegram.tgnet.TLRPC.TL_messages_translateResult) res).result.size() == end - start) {
-                    final ArrayList<org.telegram.tgnet.TLRPC.TL_textWithEntities> result = ((org.telegram.tgnet.TLRPC.TL_messages_translateResult) res).result;
+                if (res instanceof TLGen_messages_TranslatedText && ((TLGen_messages_TranslatedText) res).result.size() == end - start) {
+                    final ArrayList<org.telegram.tgnet.TLRPC.TL_textWithEntities> result = ((TLGen_messages_TranslatedText) res).result;
                     for (int i = start; i < end; i++) {
                         final org.telegram.tgnet.TLRPC.TL_textWithEntities t = result.get(i - start);
                         blocks.get(i).translated = t != null && t.text != null ? t.text : blocks.get(i).text;

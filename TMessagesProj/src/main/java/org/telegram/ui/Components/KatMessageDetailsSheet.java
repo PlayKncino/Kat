@@ -17,6 +17,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -82,7 +83,7 @@ public class KatMessageDetailsSheet extends BottomSheet {
             addDate(R.string.KatDetailsEdited, owner.edit_date);
         }
 
-        final TLRPC.MessageFwdHeader forward = owner.fwd_from;
+        final TLGen_MessageFwdHeader forward = owner.fwd_from;
         if (forward != null) {
             final long originalId = MessageObject.getPeerId(forward.from_id);
             if (originalId != 0) {
@@ -196,7 +197,7 @@ public class KatMessageDetailsSheet extends BottomSheet {
         if (dialogId > 0) {
             return String.valueOf(dialogId);
         }
-        final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+        final TLGen_Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
         return String.valueOf(chat != null ? KatIdCell.getDisplayId(0, chat) : dialogId);
     }
 }

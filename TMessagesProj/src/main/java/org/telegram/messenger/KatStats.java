@@ -8,6 +8,7 @@ import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_keyboard;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BulletinFactory;
@@ -39,7 +40,7 @@ public class KatStats {
     private static final HashSet<String> working = new HashSet<>();   // (what is being counted, so it isn't asked twice)
 
     /** The user sent this message to a group: if it is the command, the totals are counted for the bot. UI thread. */
-    public static void onSent(BaseFragment fragment, TLRPC.Chat chat, TLRPC.Message message, int id) {
+    public static void onSent(BaseFragment fragment, TLGen_Chat chat, TLRPC.Message message, int id) {
         if (chat == null || message == null || message.message == null || ChatObject.isChannelAndNotMegaGroup(chat)
             || KatBotAccount.is(fragment.getCurrentAccount()) || !COMMAND.matcher(message.message).find() && !TOP_COMMAND.matcher(message.message).find()) {
             return;
@@ -48,7 +49,7 @@ public class KatStats {
     }
 
     /** Tells the bot that this app will count; the command may get to the bot a little later than this, so it is asked a few times. */
-    private static void take(BaseFragment fragment, int account, TLRPC.Chat chat, String message, int tries) {
+    private static void take(BaseFragment fragment, int account, TLGen_Chat chat, String message, int tries) {
         KatWelcome.query(account, "kat:stats take " + KatRoleBadges.botChatId(chat) + " " + message, answer -> {
             if (answer != null && answer.optInt("ok") == 1 && answer.has("top")) {
                 countTop(fragment, account, chat, answer);
@@ -68,7 +69,7 @@ public class KatStats {
         final String data = new String(button.getData(), java.nio.charset.StandardCharsets.UTF_8);
         final java.util.regex.Matcher match = BUTTON.matcher(data), topMatch = TOP_BUTTON.matcher(data);
         final int account = fragment.getCurrentAccount();
-        final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-message.getDialogId());
+        final TLGen_Chat chat = MessagesController.getInstance(account).getChat(-message.getDialogId());
         if (topMatch.matches() && chat != null) {
             final String period = topMatch.group(1) != null ? topMatch.group(1) : topMatch.group(2);
             onTopButton(fragment, account, chat, message, "-".equals(period) ? "d7" : period);
@@ -118,7 +119,7 @@ public class KatStats {
         return true;
     }
 
-    private static void onTopButton(BaseFragment fragment, int account, TLRPC.Chat chat, MessageObject message, String period) {
+    private static void onTopButton(BaseFragment fragment, int account, TLGen_Chat chat, MessageObject message, String period) {
         final String key = "top " + chat.id;
         if (working.contains(key)) {
             say(fragment, R.string.KatStatsWorking);
@@ -148,7 +149,7 @@ public class KatStats {
     }
 
     /** `job`: what the bot said ({ t, top }). */
-    private static void countTop(BaseFragment fragment, int account, TLRPC.Chat chat, JSONObject job) {
+    private static void countTop(BaseFragment fragment, int account, TLGen_Chat chat, JSONObject job) {
         final String key = "top " + chat.id;
         if (KatGroupTop.periodOf(job.optString("top")) < 0 || !working.add(key)) {
             giveUp(account, job, "busy");
@@ -161,7 +162,7 @@ public class KatStats {
         });
     }
 
-    private static void countTop(BaseFragment fragment, int account, TLRPC.Chat chat, JSONObject job, int period, boolean[] has) {
+    private static void countTop(BaseFragment fragment, int account, TLGen_Chat chat, JSONObject job, int period, boolean[] has) {
         final String key = "top " + chat.id;
         if (!working.add(key)) {
             giveUp(account, job, "busy");
@@ -202,9 +203,9 @@ public class KatStats {
         }
     }
 
-    private static void ask(BaseFragment fragment, int account, TLRPC.Chat chat, MessageObject message, long peer, String key) {
+    private static void ask(BaseFragment fragment, int account, TLGen_Chat chat, MessageObject message, long peer, String key) {
         final TLObject who = peerOf(account, peer);
-        final String name = who == null ? "ID " + peer : who instanceof TLRPC.User ? UserObject.getUserName((TLRPC.User) who) : ((TLRPC.Chat) who).title;
+        final String name = who == null ? "ID " + peer : who instanceof TLGen_User ? UserObject.getUserName((TLGen_User) who) : ((TLGen_Chat) who).title;
         fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity(), fragment.getResourceProvider())
             .setTitle(LocaleController.getString(R.string.KatStatsByType))
             .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.KatStatsByTypeText, name.replace("*", ""))))
@@ -236,26 +237,26 @@ public class KatStats {
     }
 
     /** `job`: what the bot said ({ t, peer, user }). */
-    private static void start(BaseFragment fragment, int account, TLRPC.Chat chat, JSONObject job, boolean kinds, String key) {
+    private static void start(BaseFragment fragment, int account, TLGen_Chat chat, JSONObject job, boolean kinds, String key) {
         final long peer = Utilities.parseLong(job.optString("peer"));
         final String username = job.optString("user");
         final TLObject known = peerOf(account, peer);
-        if (known != null && !(known instanceof TLRPC.User && ((TLRPC.User) known).min) || TextUtils.isEmpty(username)) {
+        if (known != null && !(known instanceof TLGen_User && ((TLGen_User) known).min) || TextUtils.isEmpty(username)) {
             count(fragment, account, chat, job, known, kinds, key);
             return;
         }
         MessagesController.getInstance(account).getUserNameResolver().resolve(username, id -> AndroidUtilities.runOnUIThread(() -> count(fragment, account, chat, job, peerOf(account, peer), kinds, key)));
     }
 
-    private static void count(BaseFragment fragment, int account, TLRPC.Chat chat, JSONObject job, TLObject who, boolean kinds, String key) {
+    private static void count(BaseFragment fragment, int account, TLGen_Chat chat, JSONObject job, TLObject who, boolean kinds, String key) {
         if (who == null) {
             working.remove(key);
             giveUp(account, job, "error");
             fail(fragment, R.string.KatStatsFailed);
             return;
         }
-        final TLRPC.User user = who instanceof TLRPC.User ? (TLRPC.User) who : null;
-        final KatMessageCounts counts = KatMessageCounts.of(account, chat, user != null ? user.id : -((TLRPC.Chat) who).id);
+        final TLGen_User user = who instanceof TLGen_User ? (TLGen_User) who : null;
+        final KatMessageCounts counts = KatMessageCounts.of(account, chat, user != null ? user.id : -((TLGen_Chat) who).id);
         final boolean[] state = new boolean[2];   // (the types were started, it ended)
         final Runnable[] watcher = new Runnable[1];
         watcher[0] = () -> {
@@ -290,7 +291,7 @@ public class KatStats {
                     fail(fragment, failed);
                     return;
                 }
-                KatPeerInfoView.draw(account, chat, user, user == null ? (TLRPC.Chat) who : null, kinds, picture -> send(fragment, account, job.optString("t"), counts.get(KatMessageCounts.TOTAL), picture, key, null));
+                KatPeerInfoView.draw(account, chat, user, user == null ? (TLGen_Chat) who : null, kinds, picture -> send(fragment, account, job.optString("t"), counts.get(KatMessageCounts.TOTAL), picture, key, null));
             });
         };
         counts.watch(watcher[0]);

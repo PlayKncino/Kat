@@ -4,6 +4,7 @@ import org.json.JSONObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 
@@ -25,10 +26,10 @@ public class KatInactive {
     }
 
     public static class Found {
-        public final TLRPC.User user;
+        public final TLGen_User user;
         public final int messages;
 
-        Found(TLRPC.User user, int messages) {
+        Found(TLGen_User user, int messages) {
             this.user = user;
             this.messages = messages;
         }
@@ -44,13 +45,13 @@ public class KatInactive {
     private static final long PACE_MS = 220;
 
     private final int account;
-    private final TLRPC.Chat chat;
+    private final TLGen_Chat chat;
     private final int max, days, joinDays;
     private final Progress progress;
     private boolean cancelled;
     private int now;
 
-    public KatInactive(int account, TLRPC.Chat chat, int max, int days, int joinDays, Progress progress) {
+    public KatInactive(int account, TLGen_Chat chat, int max, int days, int joinDays, Progress progress) {
         this.account = account;
         this.chat = chat;
         this.max = max;
@@ -71,7 +72,7 @@ public class KatInactive {
     public void scan(Utilities.Callback<Result> done) {
         now = ConnectionsManager.getInstance(account).getCurrentTime();
         final Result result = new Result();
-        final ArrayList<TLRPC.User> candidates = new ArrayList<>();
+        final ArrayList<TLGen_User> candidates = new ArrayList<>();
         loadMembers(0, candidates, result, () -> {
             if (cancelled) {
                 done.run(null);
@@ -87,7 +88,7 @@ public class KatInactive {
 
     // ---- the members ----
 
-    private void loadMembers(int offset, ArrayList<TLRPC.User> out, Result result, Runnable done) {
+    private void loadMembers(int offset, ArrayList<TLGen_User> out, Result result, Runnable done) {
         if (cancelled) {
             done.run();
             return;
@@ -95,7 +96,7 @@ public class KatInactive {
         final MessagesController controller = MessagesController.getInstance(account);
         if (!ChatObject.isChannel(chat)) {
             // a basic group: its members come with its full info
-            final TLRPC.ChatFull full = controller.getChatFull(chat.id);
+            final TLGen_ChatFull full = controller.getChatFull(chat.id);
             if (full == null || full.participants == null) {
                 result.error = "NO_MEMBERS";
                 done.run();
@@ -108,9 +109,9 @@ public class KatInactive {
             done.run();
             return;
         }
-        final TLRPC.TL_channels_getParticipants req = new TLRPC.TL_channels_getParticipants();
+        final TLMethod_channels_getParticipants req = new TLMethod_channels_getParticipants();
         req.channel = controller.getInputChannel(chat.id);
-        req.filter = new TLRPC.TL_channelParticipantsRecent();
+        req.filter = new TLGen_ChannelParticipantsFilter_channelParticipantsRecent();
         req.offset = offset;
         req.limit = PAGE;
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -122,12 +123,12 @@ public class KatInactive {
                 AndroidUtilities.runOnUIThread(() -> loadMembers(offset, out, result, done), Math.max(1, Utilities.parseInt(error.text)) * 1000L);
                 return;
             }
-            if (!(response instanceof TLRPC.TL_channels_channelParticipants)) {
+            if (!(response instanceof TLGen_channels_ChannelParticipants_channelParticipants)) {
                 result.error = error != null && error.text != null ? error.text : "NO_MEMBERS";
                 done.run();
                 return;
             }
-            final TLRPC.TL_channels_channelParticipants res = (TLRPC.TL_channels_channelParticipants) response;
+            final TLGen_channels_ChannelParticipants_channelParticipants res = (TLGen_channels_ChannelParticipants_channelParticipants) response;
             controller.putUsers(res.users, false);
             controller.putChats(res.chats, false);
             for (TLRPC.ChannelParticipant p : res.participants) {
@@ -150,7 +151,7 @@ public class KatInactive {
     }
 
     /** A member who may be sanctioned: not a bot, not this user, not of the bot's roles, not new (if asked). */
-    private void consider(TLRPC.User user, int joinedAt, ArrayList<TLRPC.User> out) {
+    private void consider(TLGen_User user, int joinedAt, ArrayList<TLGen_User> out) {
         if (user == null || user.bot || UserObject.isUserSelf(user) || user.id == KatDefaultChats.BOT_ID) return;
         final int role = KatRoleBadges.knownRole(account, chat.id, user.id);
         if (role != KatRoleBadges.NONE) return;   // (creator, cofounder, admin, mod, free member: the bot spares them anyway)
@@ -160,7 +161,7 @@ public class KatInactive {
 
     // ---- their messages ----
 
-    private void count(ArrayList<TLRPC.User> users, int index, Result result, Utilities.Callback<Result> done) {
+    private void count(ArrayList<TLGen_User> users, int index, Result result, Utilities.Callback<Result> done) {
         if (cancelled) {
             done.run(null);
             return;
@@ -172,12 +173,12 @@ public class KatInactive {
         }
         if (progress != null) progress.onProgress(1, index, users.size());
         final MessagesController controller = MessagesController.getInstance(account);
-        final TLRPC.User user = users.get(index);
-        final TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
+        final TLGen_User user = users.get(index);
+        final TLMethod_messages_search req = new TLMethod_messages_search();
         req.peer = controller.getInputPeer(-chat.id);
         req.from_id = controller.getInputPeer(user.id);
         req.q = "";
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
         req.limit = 1;
         // (a date of 1970 that changes, for "ever": Telegram repeats its answer to the same search for minutes — KatMessageCounts)
         req.min_date = days > 0 ? now - days * 86400 : 1 + now % 1_000_000;
@@ -190,9 +191,9 @@ public class KatInactive {
                 AndroidUtilities.runOnUIThread(() -> count(users, index, result, done), Math.max(1, Utilities.parseInt(error.text)) * 1000L + 500);
                 return;
             }
-            if (response instanceof TLRPC.messages_Messages) {
-                final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
-                final int n = res instanceof TLRPC.TL_messages_messages ? res.messages.size() : Math.max(res.count, res.messages.size());
+            if (response instanceof TLGen_messages_Messages) {
+                final TLGen_messages_Messages res = (TLGen_messages_Messages) response;
+                final int n = res instanceof TLGen_messages_Messages_messages ? res.messages.size() : Math.max(res.count, res.messages.size());
                 if (n <= max) {
                     result.inactive.add(new Found(user, n));
                 }
@@ -205,7 +206,7 @@ public class KatInactive {
     // ---- to the bot ----
 
     /** Gives the list to the bot and starts it; `done` gets null when it started, else the bot's error (UI thread). */
-    public static void send(int account, TLRPC.Chat chat, String action, int max, int days, int joinDays, ArrayList<Found> list, Progress progress, Utilities.Callback<String> done) {
+    public static void send(int account, TLGen_Chat chat, String action, int max, int days, int joinDays, ArrayList<Found> list, Progress progress, Utilities.Callback<String> done) {
         final String chatId = KatRoleBadges.botChatId(chat);
         KatWelcome.query(account, "kat:inactive " + chatId + " new " + action + " " + max + " " + days + " " + joinDays + " " + list.size(), answer -> {
             if (answer == null || answer.optInt("ok") != 1) {

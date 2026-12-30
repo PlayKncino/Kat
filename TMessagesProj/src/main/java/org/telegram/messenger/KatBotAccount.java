@@ -1,6 +1,6 @@
 package org.telegram.messenger;
 
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 /**
  * Kat: an account signed in with a bot's token (LoginActivity). Telegram gives bots neither their chats nor what was sent
@@ -9,7 +9,7 @@ import org.telegram.tgnet.TLRPC;
 public class KatBotAccount {
 
     public static boolean is(int account) {
-        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
         return user != null && user.bot;
     }
 

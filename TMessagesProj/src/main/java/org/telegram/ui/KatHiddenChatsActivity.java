@@ -21,7 +21,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -39,7 +39,7 @@ import java.util.ArrayList;
  */
 public class KatHiddenChatsActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
-    private final ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>();
+    private final ArrayList<TLGen_Dialog> dialogs = new ArrayList<>();
     private RecyclerListView listView;
     private Adapter adapter;
     private TextView emptyView;

@@ -26,6 +26,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -58,7 +59,7 @@ public class KatStickerPacks {
 
         private final TLRPC.Document document;
         private final Object parent;
-        private final ArrayList<TLRPC.StickerSetCovered> sets = new ArrayList<>();
+        private final ArrayList<TLGen_StickerSetCovered> sets = new ArrayList<>();
         private final ArrayList<View> cells = new ArrayList<>();
         private final int account;
         private UniversalAdapter adapter;
@@ -77,8 +78,8 @@ public class KatStickerPacks {
             final PackCell create = new PackCell(context, resourcesProvider);
             create.setNew();
             create.setOnClickListener(v -> StickersDialogs.showNameEditorDialog(null, resourcesProvider, getContext(), (name, whenDone) -> {
-                final TLRPC.TL_stickers_createStickerSet req = new TLRPC.TL_stickers_createStickerSet();
-                req.user_id = new TLRPC.TL_inputUserSelf();
+                final TLMethod_stickers_createStickerSet req = new TLMethod_stickers_createStickerSet();
+                req.user_id = new TLGen_InputUser_inputUserSelf();
                 req.title = name.toString();
                 req.short_name = "";
                 req.stickers.add(item());
@@ -87,17 +88,17 @@ public class KatStickerPacks {
             cells.add(create);
             adapter.update(false);
 
-            final TLRPC.TL_messages_getMyStickers request = new TLRPC.TL_messages_getMyStickers();
+            final TLMethod_messages_getMyStickers request = new TLMethod_messages_getMyStickers();
             request.limit = 100;
             load(request);
         }
 
-        private void load(TLRPC.TL_messages_getMyStickers request) {
+        private void load(TLMethod_messages_getMyStickers request) {
             ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 boolean more = false;
-                if (response instanceof TLRPC.TL_messages_myStickers) {
-                    final ArrayList<TLRPC.StickerSetCovered> loaded = ((TLRPC.TL_messages_myStickers) response).sets;
-                    for (TLRPC.StickerSetCovered covered : loaded) {
+                if (response instanceof TLGen_messages_MyStickers) {
+                    final ArrayList<TLGen_StickerSetCovered> loaded = ((TLGen_messages_MyStickers) response).sets;
+                    for (TLGen_StickerSetCovered covered : loaded) {
                         if (covered.set == null || covered.set.emojis || covered.set.masks || covered.set.count >= MAX_STICKERS) {
                             continue;
                         }
@@ -105,7 +106,7 @@ public class KatStickerPacks {
                         final PackCell cell = new PackCell(getContext(), resourcesProvider);
                         cell.set(covered);
                         cell.setOnClickListener(v -> {
-                            final TLRPC.TL_stickers_addStickerToSet req = new TLRPC.TL_stickers_addStickerToSet();
+                            final TLMethod_stickers_addStickerToSet req = new TLMethod_stickers_addStickerToSet();
                             req.stickerset = MediaDataController.getInputStickerSet(covered.set);
                             req.sticker = item();
                             send(req, req.sticker, null);
@@ -130,7 +131,7 @@ public class KatStickerPacks {
 
         private boolean sending;
 
-        private void send(TLObject req, TLRPC.TL_inputStickerSetItem item, Utilities.Callback<Boolean> whenDone) {
+        private void send(org.telegram.tgnet.TLMethod<?> req, TLRPC.TL_inputStickerSetItem item, Utilities.Callback<Boolean> whenDone) {
             if (sending) {
                 return;
             }
@@ -156,11 +157,11 @@ public class KatStickerPacks {
             });
         }
 
-        private void send(TLObject req, TLRPC.TL_inputStickerSetItem item, boolean retry, Utilities.Callback2<TLObject, TLRPC.TL_error> whenDone) {
+        private void send(org.telegram.tgnet.TLMethod<?> req, TLRPC.TL_inputStickerSetItem item, boolean retry, Utilities.Callback2<TLObject, TLRPC.TL_error> whenDone) {
             ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 if (retry && parent != null && error != null && FileRefController.isFileRefError(error.text)) {
                     // only to get a fresh reference: what is sent again is our request
-                    final TLRPC.TL_stickers_addStickerToSet fresh = new TLRPC.TL_stickers_addStickerToSet();
+                    final TLMethod_stickers_addStickerToSet fresh = new TLMethod_stickers_addStickerToSet();
                     fresh.sticker = item;
                     FileRefController.getInstance(account).requestReference(parent, fresh, (Runnable) () -> send(req, item, false, whenDone));
                     return;
@@ -270,7 +271,7 @@ public class KatStickerPacks {
             count.setVisibility(GONE);
         }
 
-        void set(TLRPC.StickerSetCovered covered) {
+        void set(TLGen_StickerSetCovered covered) {
             title.setText(covered.set.title);
             count.setText(LocaleController.formatPluralString("Stickers", covered.set.count));
             TLRPC.Document cover = covered.cover;

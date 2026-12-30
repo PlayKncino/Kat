@@ -12,7 +12,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.KatInactive;
 import org.telegram.messenger.KatRoleBadges;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
@@ -244,7 +244,7 @@ public class KatInactiveActivity extends UniversalFragment {
     }
 
     private void startScan() {
-        final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        final TLGen_Chat chat = getMessagesController().getChat(chatId);
         if (chat == null) return;
         if (!KatRoleBadges.canSanction(currentAccount, chatId, "inactive")) {
             BulletinFactory.of(this).createSimpleBulletin(R.raw.error, getString(R.string.KatInactiveNoPerm)).show();
@@ -296,7 +296,7 @@ public class KatInactiveActivity extends UniversalFragment {
     }
 
     private void send() {
-        final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        final TLGen_Chat chat = getMessagesController().getChat(chatId);
         if (chat == null || found == null) return;
         final ArrayList<KatInactive.Found> list = new ArrayList<>();
         for (KatInactive.Found f : found) {

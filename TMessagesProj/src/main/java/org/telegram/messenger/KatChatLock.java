@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.SystemClock;
 
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ChatActivity;
@@ -229,12 +229,12 @@ public final class KatChatLock {
     }
 
     /** The chat list without the hidden chats (the same list when there are none). */
-    public static java.util.ArrayList<TLRPC.Dialog> withoutHidden(int account, java.util.ArrayList<TLRPC.Dialog> list) {
+    public static java.util.ArrayList<TLGen_Dialog> withoutHidden(int account, java.util.ArrayList<TLGen_Dialog> list) {
         if (list == null || !hasHidden()) return list;
         final String prefix = UserConfig.getInstance(account).getClientUserId() + "_";
-        java.util.ArrayList<TLRPC.Dialog> out = null;
+        java.util.ArrayList<TLGen_Dialog> out = null;
         for (int i = 0; i < list.size(); i++) {
-            final TLRPC.Dialog d = list.get(i);
+            final TLGen_Dialog d = list.get(i);
             if (d != null && hidden.contains(prefix + d.id)) {
                 if (out == null) {
                     out = new java.util.ArrayList<>(list.size());
@@ -248,13 +248,13 @@ public final class KatChatLock {
     }
 
     /** The hidden chats of this account, in the order of the chat list (the archive's after). */
-    public static java.util.ArrayList<TLRPC.Dialog> hiddenDialogs(int account) {
-        final java.util.ArrayList<TLRPC.Dialog> out = new java.util.ArrayList<>();
+    public static java.util.ArrayList<TLGen_Dialog> hiddenDialogs(int account) {
+        final java.util.ArrayList<TLGen_Dialog> out = new java.util.ArrayList<>();
         if (!hasHidden()) return out;
         final MessagesController c = MessagesController.getInstance(account);
         for (int folder = 0; folder <= 1; folder++) {
-            for (TLRPC.Dialog d : c.getDialogs(folder)) {
-                if (d != null && !(d instanceof TLRPC.TL_dialogFolder) && isHidden(account, d.id)) out.add(d);
+            for (TLGen_Dialog d : c.getDialogs(folder)) {
+                if (d != null && !(d instanceof TLGen_Dialog_dialogFolder) && isHidden(account, d.id)) out.add(d);
             }
         }
         return out;

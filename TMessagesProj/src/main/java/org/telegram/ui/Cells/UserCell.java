@@ -233,6 +233,11 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
             ThemeBind.textColor(adminTextView, Theme.key_profile_creatorIcon, resourcesProvider);
             adminTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             addView(adminTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, LocaleController.isRTL ? 23 : 0, 10, LocaleController.isRTL ? 0 : 23, 0));
+            // (Kat: the role badge, at the tag's place — katSetRoleBadge; made here, as adding it while the list lays out leaves it unmeasured)
+            katBadgeView = new ImageView(context);
+            katBadgeView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            katBadgeView.setVisibility(GONE);
+            addView(katBadgeView, LayoutHelper.createFrame(16, 16, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, LocaleController.isRTL ? 23 : 0, 12, LocaleController.isRTL ? 0 : 23, 0));
         }
 
         setFocusable(true);
@@ -276,6 +281,10 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         }
         this.isAdmin = isAdmin;
         this.isOwner = isOwner;
+        if (katBadgeView != null) {
+            katBadgeView.setVisibility(GONE);
+        }
+        katSetTagMargin(dp(23));
         final int colorKey;
         if (isOwner) {
             colorKey = Theme.key_chat_tagCreator;
@@ -318,31 +327,47 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
     }
 
     /**
-     * Kat: the badge of their role with @HeyKatAI (KatRoleBadgeSpan.of) after their tag, as in messages; alone in its
-     * place when they have no tag. Call it after setAdminRole; null leaves the tag as it is.
+     * Kat: the badge of their role with @HeyKatAI (KatRoleBadgeSpan.of) at the tag's place, and the tag, if any, moved
+     * before it: outside the tag's field (the owner, 2026-12-31: it was drawn inside it). Call it after setAdminRole;
+     * null leaves the tag as it is.
      */
     public void katSetRoleBadge(CharSequence badge) {
-        if (adminTextView == null || badge == null) {
+        if (adminTextView == null || katBadgeView == null || badge == null) {
             return;
         }
-        final boolean shown = adminTextView.getVisibility() == VISIBLE;
-        final CharSequence tag = shown ? adminTextView.getText() : null;
-        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
-        if (tag != null && tag.length() > 0) {
-            text.append(tag);
-            for (org.telegram.ui.Components.KatRoleBadgeSpan span : ((android.text.Spanned) badge).getSpans(0, badge.length(), org.telegram.ui.Components.KatRoleBadgeSpan.class)) {
-                span.afterText();
-            }
-        } else {
-            adminTextView.setPadding(0, 0, 0, 0);
-            adminTextView.setTranslationX(0);
-            adminTextView.setBackground(null);
+        final org.telegram.ui.Components.KatRoleBadgeSpan[] spans = badge instanceof android.text.Spanned ? ((android.text.Spanned) badge).getSpans(0, badge.length(), org.telegram.ui.Components.KatRoleBadgeSpan.class) : null;
+        if (spans == null || spans.length == 0) {
+            return;
         }
-        text.append(badge);
-        adminTextView.setText(text);
-        adminTextView.setVisibility(VISIBLE);
-        final int size = (int) Math.ceil(android.text.Layout.getDesiredWidth(text, adminTextView.getPaint()));
+        katBadgeView.setImageDrawable(new org.telegram.ui.Components.KatRoleBadgeSpan.BadgeDrawable(spans[0].role));
+        katBadgeView.setVisibility(VISIBLE);
+        final int badgeWidth = dp(16);
+        final CharSequence tag = adminTextView.getVisibility() == VISIBLE ? adminTextView.getText() : null;
+        int size = badgeWidth;
+        if (tag != null && tag.length() > 0) {
+            // (the tag's pill is shifted dp(6) outwards: it needs that much more room to stay clear of the badge)
+            final int gap = dp(6);
+            final int shift = (int) Math.abs(adminTextView.getTranslationX());
+            katSetTagMargin(dp(23) + badgeWidth + gap + shift);
+            size += gap + shift + (int) Math.ceil(adminTextView.getPaint().measureText(tag, 0, tag.length())) + adminTextView.getPaddingLeft() + adminTextView.getPaddingRight();
+        } else {
+            adminTextView.setVisibility(GONE);
+        }
         setRightPadding(size, true, false);
+    }
+
+    private ImageView katBadgeView;
+
+    private void katSetTagMargin(int margin) {
+        final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) adminTextView.getLayoutParams();
+        if (LocaleController.isRTL) {
+            if (lp.leftMargin == margin) return;
+            lp.leftMargin = margin;
+        } else {
+            if (lp.rightMargin == margin) return;
+            lp.rightMargin = margin;
+        }
+        adminTextView.setLayoutParams(lp);
     }
 
     public void setRightPadding(int pad, boolean top, boolean bottom) {

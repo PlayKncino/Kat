@@ -23,7 +23,7 @@ import java.util.HashMap;
  */
 public class KatCard {
 
-    private static final String ORIGIN = "https://app658983819.tgcloud.ai";
+    private static final String ORIGIN = "https://35-208-252-87.sslip.io";   // (the bot's Mini App on its Google Cloud server since 2026-12-31)
     private static final long TIMEOUT_MS = 20_000L;
 
     /** What the picture's caption says: the top of the group ({@code period} as the bot calls it). */

@@ -417,6 +417,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
 
         instance = this;
+        AndroidUtilities.runOnUIThread(org.telegram.messenger.KatInactive::resumeAll, 6000);   // (Kat: «Eliminar inactivos» scans paused when the app closed)
         ApplicationLoader.postInitApplication();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;

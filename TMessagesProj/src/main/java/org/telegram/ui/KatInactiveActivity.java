@@ -109,6 +109,10 @@ public class KatInactiveActivity extends UniversalFragment implements KatInactiv
         fragmentView = super.createView(context);
         listView.setSections();
         listView.setSectionsDrawBackground(true);
+        // (No item animations here: the rows with numbers — the sliders, the counts, the notes under them, «Castigar a
+        //  N» and the sending progress — count as new rows at each change, so the list faded them out and in: the
+        //  flicker the owner saw when changing a setting or while sending. Without the animator they change in place.)
+        listView.setItemAnimator(null);
         return fragmentView;
     }
 
